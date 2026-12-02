@@ -1,12 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ContactShadows } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { useStudioRuntime } from "@/components/motion/StudioRuntimeProvider";
 import { NfcCard } from "./NfcCard";
-import { ShowroomTurntable } from "./ShowroomTurntable";
+import {
+  computePedestalLocalPose,
+  ShowroomTurntable,
+} from "./ShowroomTurntable";
 
 export function SceneController() {
   const { scrollStateRef, pointerRef, isGpuPaused } = useStudioRuntime();
@@ -21,6 +24,8 @@ export function SceneController() {
   const showcaseWeightRef = useRef(0);
   const pointerXRef = useRef(0);
   const pointerYRef = useRef(0);
+  const turntableRotYOutRef = useRef(0);
+  const nfcPedestalVisibleRef = useRef(false);
 
   const [isMobileStage, setIsMobileStage] = useState(false);
 
@@ -38,6 +43,28 @@ export function SceneController() {
     pointerX: 0,
     pointerY: 0,
   });
+
+  // Pre-allocated scratch math objects so useFrame generates zero GC churn
+  const scratch = useMemo(
+    () => ({
+      heroPos: new THREE.Vector3(),
+      heroEuler: new THREE.Euler(),
+      heroQuat: new THREE.Quaternion(),
+      dockPos: new THREE.Vector3(),
+      dockQuat: new THREE.Quaternion(),
+      dockScaleVec: new THREE.Vector3(),
+      unitScale: new THREE.Vector3(1, 1, 1),
+      stageMat: new THREE.Matrix4(),
+      offsetMat: new THREE.Matrix4(),
+      turntableMat: new THREE.Matrix4(),
+      pedestalMat: new THREE.Matrix4(),
+      worldMat: new THREE.Matrix4(),
+      stageEuler: new THREE.Euler(),
+      turntableEuler: new THREE.Euler(),
+      tmpQuat: new THREE.Quaternion(),
+    }),
+    [],
+  );
 
   useFrame((state, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
@@ -71,7 +98,7 @@ export function SceneController() {
     pointerXRef.current = anim.pointerX;
     pointerYRef.current = anim.pointerY;
 
-    // 1. Responsive Camera Framing (slightly wider in showcase so adjacent turntable pedestals stay visible)
+    // 1. Responsive Camera Framing
     const perspCam = camera as THREE.PerspectiveCamera;
     const targetFov = isMobile ? 48 : 38;
     const targetCamZ = isMobile
@@ -106,65 +133,129 @@ export function SceneController() {
       2 * Math.tan(THREE.MathUtils.degToRad((perspCam.fov || 38) * 0.5)) * camDist;
     const vWidth = vHeight * (size.width / Math.max(1, size.height));
 
-    // 2. Hero Interactive NFC Card (Right half desktop, upper stage mobile)
+    const stageRadius = isMobile ? 2.6 : 3.4;
+    const stageScaleBase = isMobile
+      ? THREE.MathUtils.clamp(vWidth / 4.45, 0.56, 0.78)
+      : THREE.MathUtils.clamp(vWidth / 8.0, 0.76, 1.02);
+    const stageRotX = isMobile ? 0.08 : 0.1;
+    const stageEnterLiftY = (1 - anim.showcaseWeight) * -0.45;
+    const stageSettledY = isMobile ? 1.04 : 0.62;
+    const stageY = stageSettledY + stageEnterLiftY;
+    const stageScale = Math.max(0.001, stageScaleBase * Math.max(0.65, anim.showcaseWeight));
+
+    // Compute exact live world transform of Showroom Pedestal #2 (NFC Smart Cards)
+    const activeTurntableRotY = turntableRotYOutRef.current;
+    const nfcSlotPose = computePedestalLocalPose(
+      1,
+      stageRadius,
+      activeTurntableRotY,
+      t,
+      anim.pointerX,
+      anim.pointerY,
+    );
+
+    scratch.stageEuler.set(stageRotX, 0, 0);
+    scratch.stageMat.compose(
+      scratch.dockPos.set(0, stageSettledY, 0),
+      scratch.tmpQuat.setFromEuler(scratch.stageEuler),
+      scratch.dockScaleVec.setScalar(stageScaleBase),
+    );
+    scratch.offsetMat.makeTranslation(0, 0, -stageRadius);
+    scratch.turntableEuler.set(0, activeTurntableRotY, 0);
+    scratch.turntableMat.makeRotationFromEuler(scratch.turntableEuler);
+    scratch.pedestalMat.compose(
+      nfcSlotPose.position,
+      scratch.tmpQuat.setFromEuler(nfcSlotPose.euler),
+      scratch.dockScaleVec.setScalar(nfcSlotPose.scale),
+    );
+
+    scratch.worldMat
+      .multiplyMatrices(scratch.stageMat, scratch.offsetMat)
+      .multiply(scratch.turntableMat)
+      .multiply(scratch.pedestalMat);
+
+    scratch.worldMat.decompose(
+      scratch.dockPos,
+      scratch.dockQuat,
+      scratch.dockScaleVec,
+    );
+    const dockUniformScale = scratch.dockScaleVec.x;
+
+    // 2. Hero NFC Card Seamless 3D Flight directly into Pedestal #2 Slot
     const heroGroup = heroGroupRef.current;
+    const handoffActive = anim.heroWeight > 0.025 && postExit > 0.04;
+
     if (heroGroup) {
-      if (anim.heroWeight <= 0.04) {
+      if (!handoffActive) {
         heroGroup.visible = false;
+        nfcPedestalVisibleRef.current = true;
       } else {
         const heroDesktopX = THREE.MathUtils.clamp(vWidth * 0.245, 1.32, 1.82);
         const heroDesktopScale = THREE.MathUtils.clamp(vWidth / 6.7, 0.7, 1.02);
         const heroMobileScale = THREE.MathUtils.clamp(vWidth / 3.85, 0.54, 0.78);
-        const targetHeroScale =
-          (isMobile ? 1.0 * heroMobileScale : 1.08 * heroDesktopScale) *
-          anim.heroWeight;
-        const idleFloat = Math.sin(t * 1.15) * 0.045;
-        const exitShiftY = (1 - anim.heroWeight) * -0.36;
+        const heroRestScale = isMobile
+          ? 1.0 * heroMobileScale
+          : 1.08 * heroDesktopScale;
 
-        heroGroup.position.set(
+        const dockProgress = THREE.MathUtils.clamp(1 - anim.heroWeight, 0, 1);
+        const dockT = dockProgress * dockProgress * (3 - 2 * dockProgress);
+        const idleFloat = Math.sin(t * 1.15) * 0.045 * (1 - dockT);
+        const arcLiftY = Math.sin(dockT * Math.PI) * 0.22;
+
+        scratch.heroPos.set(
           isMobile ? 0 : heroDesktopX,
-          (isMobile ? 1.18 : 0.05) + idleFloat + exitShiftY,
+          (isMobile ? 1.18 : 0.05) + idleFloat,
           0.08,
         );
-        heroGroup.rotation.set(
+        scratch.heroEuler.set(
           0.08 - anim.pointerY * 0.26 + Math.cos(t * 0.8) * 0.04,
           -0.24 + anim.pointerX * 0.42 + Math.sin(t * 0.55) * 0.09,
           anim.pointerX * -0.05,
         );
-        heroGroup.scale.setScalar(Math.max(0.001, targetHeroScale));
+        scratch.heroQuat.setFromEuler(scratch.heroEuler);
+
+        heroGroup.position.lerpVectors(scratch.heroPos, scratch.dockPos, dockT);
+        heroGroup.position.y += arcLiftY;
+        heroGroup.quaternion.slerpQuaternions(
+          scratch.heroQuat,
+          scratch.dockQuat,
+          dockT,
+        );
+
+        const blendedScale =
+          THREE.MathUtils.lerp(heroRestScale, dockUniformScale, dockT) *
+          postExit;
+        heroGroup.scale.setScalar(Math.max(0.001, blendedScale));
         heroGroup.visible = true;
+        nfcPedestalVisibleRef.current = false;
       }
     }
     heroWaveStrengthRef.current = 0;
 
     if (heroShadowRef.current) {
-      heroShadowRef.current.visible = anim.heroWeight > 0.15;
+      heroShadowRef.current.visible = anim.heroWeight > 0.35;
     }
 
-    // 3. Showroom 5-Pedestal Circular Turntable (Centered horizontally in upper ~58% of viewport)
+    // 3. Showroom 5-Pedestal Circular Orbital Stage
     const stageGroup = turntableStageRef.current;
     if (stageGroup) {
-      if (anim.showcaseWeight <= 0.01) {
+      if (anim.showcaseWeight <= 0.12) {
         stageGroup.visible = false;
       } else {
-        const stageScaleBase = isMobile
-          ? THREE.MathUtils.clamp(vWidth / 4.45, 0.56, 0.78)
-          : THREE.MathUtils.clamp(vWidth / 8.0, 0.76, 1.02);
-        const enterLiftY = (1 - anim.showcaseWeight) * -0.45;
-        const stageY = (isMobile ? 1.04 : 0.62) + enterLiftY;
-        const scale = Math.max(0.001, stageScaleBase * anim.showcaseWeight);
-
         stageGroup.position.set(0, stageY, 0);
-        stageGroup.rotation.set(isMobile ? 0.08 : 0.1, 0, 0);
-        stageGroup.scale.setScalar(scale);
+        stageGroup.rotation.set(stageRotX, 0, 0);
+        stageGroup.scale.setScalar(
+          Math.max(0.001, stageScaleBase * anim.showcaseWeight),
+        );
         stageGroup.visible = true;
       }
     }
+    void stageScale;
   });
 
   return (
     <group>
-      {/* Hero Interactive NFC Card */}
+      {/* Hero Interactive NFC Card — seamlessly flies into Showroom Pedestal #2 */}
       <group ref={heroGroupRef} visible>
         <NfcCard waveStrengthRef={heroWaveStrengthRef} />
       </group>
@@ -173,7 +264,7 @@ export function SceneController() {
       <group ref={heroShadowRef} visible>
         <ContactShadows
           position={[0, -1.65, 0]}
-          opacity={0.32}
+          opacity={0.28}
           scale={11}
           blur={2.4}
           far={4.5}
@@ -183,7 +274,7 @@ export function SceneController() {
         />
       </group>
 
-      {/* 5-Pedestal Futuristic Showroom Turntable */}
+      {/* 5-Pedestal Ethereal Circular Showroom Turntable */}
       <group ref={turntableStageRef} visible={false}>
         <ShowroomTurntable
           chapterFloatRef={chapterFloatRef}
@@ -191,6 +282,8 @@ export function SceneController() {
           pointerXRef={pointerXRef}
           pointerYRef={pointerYRef}
           nfcWaveStrengthRef={turntableWaveStrengthRef}
+          turntableRotYOutRef={turntableRotYOutRef}
+          nfcPedestalVisibleRef={nfcPedestalVisibleRef}
           isMobile={isMobileStage}
         />
       </group>

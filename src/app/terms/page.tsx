@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BRAND_CONFIG } from "@/data/brand";
+import { CookiePreferencesButton } from "@/components/legal/CookieConsent";
 
 export const metadata: Metadata = {
   title: "Terms of Service",
@@ -14,8 +15,8 @@ const LAST_UPDATED_LABEL = "December 2, 2026";
 
 export default function TermsOfServicePage() {
   return (
-    <div className="min-h-screen bg-pearl text-graphite flex flex-col">
-      <header className="border-b border-graphite/10 bg-white/70 backdrop-blur-md">
+    <div className="min-h-screen bg-apple-discover text-graphite flex flex-col">
+      <header className="border-b border-graphite/10 bg-white/55 backdrop-blur-xl">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-6 py-4">
           <Link
             href="/"
@@ -127,8 +128,19 @@ export default function TermsOfServicePage() {
 
             <section>
               <h2 className="font-sans text-xl font-semibold text-graphite mb-2.5">
-                5. Limitation of Liability &amp; Governing Law
+                5. Privacy, Cookies &amp; Governing Law
               </h2>
+              <p className="mb-3">
+                Use of this site is also governed by our{" "}
+                <Link
+                  href="/privacy-policy"
+                  className="font-medium text-graphite underline decoration-graphite/30 hover:text-solar"
+                >
+                  Privacy Policy
+                </Link>{" "}
+                and our Cookie Preferences banner, which lets you choose Essential Only storage or
+                optional anonymous analytics at any time.
+              </p>
               <p className="mb-3">
                 To the fullest extent permitted by applicable law, {BRAND_CONFIG.legalEntity} shall
                 not be liable for indirect, incidental, or consequential losses arising from
@@ -185,7 +197,8 @@ export default function TermsOfServicePage() {
             {BRAND_CONFIG.brandName} is operated by {BRAND_CONFIG.legalEntity} &middot;{" "}
             {BRAND_CONFIG.location.label}
           </p>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
+            <CookiePreferencesButton />
             <Link href="/privacy-policy" className="hover:text-graphite transition-colors">
               Privacy Policy
             </Link>

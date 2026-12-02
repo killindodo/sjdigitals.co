@@ -151,10 +151,10 @@ describe("Pricing catalog, add-ons, and bundle rules", () => {
 });
 
 describe("Portfolio data & verified media references", () => {
-  it("contains video items, image identity system, and verified live showcase entries", () => {
-    assert.equal(PORTFOLIO_ITEMS.length, 11);
+  it("contains single-brand logos, Canva Pro video card, and verified live showcase entries", () => {
+    assert.equal(PORTFOLIO_ITEMS.length, 13);
     assert.equal(videoItems.length, 2);
-    assert.equal(featuredItems.length, 9);
+    assert.equal(featuredItems.length, 11);
     assert.equal(videoItems.length + featuredItems.length, PORTFOLIO_ITEMS.length);
     assert.equal(
       featuredItems.every((item) => ["image", "web", "showcase"].includes(item.mediaType)),
@@ -166,21 +166,29 @@ describe("Portfolio data & verified media references", () => {
     assert.equal(motionReveal.title, "Suryajyoti 3D Motion Logo Reveal");
     assert.equal(motionReveal.poster, "/media/samplelogo2-poster.webp");
 
-    const sunEmblem = videoItems.find((item) => item.videoSrc === "/media/samplesj-web.mp4");
-    assert.ok(sunEmblem);
-    assert.equal(sunEmblem.title, "Architectural Copper-Gold Sun Emblem");
-    assert.equal(sunEmblem.fallbackVideoSrc, "/media/samplesj.mp4");
-    assert.equal(sunEmblem.poster, "/media/samplesj-web-poster.webp");
-    assert.equal(sunEmblem.fallbackPoster, "/media/samplesj-poster.webp");
+    const weddingVideoCard = videoItems.find(
+      (item) => item.videoSrc === "/media/canva-pro-wedding-video.mp4"
+    );
+    assert.ok(weddingVideoCard);
+    assert.equal(weddingVideoCard.title, "Royal Engagement Video Card");
+    assert.equal(weddingVideoCard.poster, "/media/canva-pro-wedding-video.webp");
+
+    // Verify strictly one logo entry per brand (Mise Films, Shivshakti, Suryajyoti)
+    assert.equal(
+      PORTFOLIO_ITEMS.filter((i) => i.title.includes("Suryajyoti") || i.title.includes("Sun Emblem")).length,
+      1
+    );
 
     const titles = new Set(PORTFOLIO_ITEMS.map((item) => item.title));
     for (const expectedTitle of [
-      "Complete Brand Identity System",
+      "Mise Films Pvt Ltd Logo",
+      "Shivshakti Seva Foundation Crest",
       "Indian Central School, Gaya",
       "Shivshakti Seva Foundation",
       "Chandrawati Enterprises Corporate Hub",
+      "Mise Films Pvt Ltd",
       "Engineering Portfolio",
-      "Smart NFC Visiting Card",
+      "Smart NFC & Video Visiting Card",
       "Royal WhatsApp Wedding Invite",
       "Google Business Profile Domination",
       "Contactless QR Restaurant Menu",
@@ -206,20 +214,40 @@ describe("Portfolio data & verified media references", () => {
     assert.equal(chandrawati?.liveUrl, "https://chandrawatienterprises.vercel.app");
     assert.equal(chandrawati?.imageSrc, "/media/work-chandrawati.webp");
 
+    const miseFilms = PORTFOLIO_ITEMS.find((item) => item.title === "Mise Films Pvt Ltd");
+    assert.equal(miseFilms?.liveUrl, "https://www.misefilms.in");
+    assert.equal(miseFilms?.imageSrc, "/media/work-misefilms.webp");
+
     const portfolioSite = PORTFOLIO_ITEMS.find((item) => item.title === "Engineering Portfolio");
     assert.equal(portfolioSite?.liveUrl, "https://killindodo.github.io/portfolio");
+    assert.equal(portfolioSite?.imageSrc, "/media/work-portfolio.webp");
 
-    const fullLogo = PORTFOLIO_ITEMS.find(
-      (item) => item.title === "Complete Brand Identity System"
+    const weddingInvite = PORTFOLIO_ITEMS.find(
+      (item) => item.title === "Royal WhatsApp Wedding Invite"
     );
-    assert.equal(fullLogo?.imageSrc, "/media/fulllogo-with-bg.webp");
+    assert.equal(weddingInvite?.imageSrc, "/media/work-wedding-invite.webp");
+
+    const gbpDomination = PORTFOLIO_ITEMS.find(
+      (item) => item.title === "Google Business Profile Domination"
+    );
+    assert.equal(gbpDomination?.imageSrc, "/media/work-gbp-domination.webp");
+
+    const qrMenu = PORTFOLIO_ITEMS.find(
+      (item) => item.title === "Contactless QR Restaurant Menu"
+    );
+    assert.equal(qrMenu?.imageSrc, "/media/work-qr-menu.webp");
+
+    const miseLogo = PORTFOLIO_ITEMS.find(
+      (item) => item.id === "mise-films-logo"
+    );
+    assert.equal(miseLogo?.imageSrc, "/media/logo-misefilms.webp");
+
+    const shivshaktiLogo = PORTFOLIO_ITEMS.find(
+      (item) => item.id === "shivshakti-seva-logo"
+    );
+    assert.equal(shivshaktiLogo?.imageSrc, "/media/logo-shivshakti.webp");
 
     for (const item of PORTFOLIO_ITEMS) {
-      assert.equal(
-        item.imageSrc?.includes("misefilms") ?? false,
-        false,
-        "Broken 404 misefilms screenshot must not be referenced"
-      );
       for (const pathCandidate of [
         item.imageSrc,
         item.fallbackImageSrc,

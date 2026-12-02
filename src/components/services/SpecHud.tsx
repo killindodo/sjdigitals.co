@@ -1,8 +1,14 @@
 "use client";
 
-import type { KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, ChevronLeft, ChevronRight, Clock } from "lucide-react";
+import {
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Eye,
+} from "lucide-react";
 import type { ProductFamilyId } from "@/data/services";
 import type { ShowcaseChapterSpec } from "@/lib/studioChapters";
 
@@ -11,27 +17,75 @@ export interface SpecHudProps {
   activeIndex: number;
   reducedMotion: boolean;
   onSelectChapter: (chapterIndex: number) => void;
+  onExploreService: (familyId: ProductFamilyId) => void;
   onAddToEstimate: (familyId: ProductFamilyId) => void;
 }
+
+const SPATIAL_VARIANTS = {
+  enter: (dir: number) => ({
+    opacity: 0,
+    x: dir * 38,
+    y: 10,
+    rotateX: -12,
+    rotateY: dir * 8,
+    scale: 0.965,
+    filter: "blur(7px)",
+  }),
+  center: {
+    opacity: 1,
+    x: 0,
+    y: 0,
+    rotateX: 0,
+    rotateY: 0,
+    scale: 1,
+    filter: "blur(0px)",
+  },
+  exit: (dir: number) => ({
+    opacity: 0,
+    x: dir * -38,
+    y: -8,
+    rotateX: 10,
+    rotateY: dir * -8,
+    scale: 0.97,
+    filter: "blur(6px)",
+  }),
+};
 
 export function SpecHud({
   chapters,
   activeIndex,
   reducedMotion,
   onSelectChapter,
+  onExploreService,
   onAddToEstimate,
 }: SpecHudProps) {
   const safeIndex = Math.max(0, Math.min(chapters.length - 1, activeIndex));
   const activeChapter = chapters[safeIndex] ?? chapters[0];
   const total = chapters.length;
 
+  const [dirState, setDirState] = useState<{ prevIndex: number; dir: number }>({
+    prevIndex: safeIndex,
+    dir: 1,
+  });
+
+  if (dirState.prevIndex !== safeIndex) {
+    const forward = (safeIndex - dirState.prevIndex + total) % total;
+    const backward = (dirState.prevIndex - safeIndex + total) % total;
+    const nextDir = forward <= backward ? 1 : -1;
+    setDirState({ prevIndex: safeIndex, dir: nextDir });
+  }
+
+  const plateRef = useRef<HTMLElement | null>(null);
+
   const handlePrev = () => {
     const prevIndex = (safeIndex - 1 + total) % total;
+    setDirState({ prevIndex: safeIndex, dir: -1 });
     onSelectChapter(prevIndex);
   };
 
   const handleNext = () => {
     const nextIndex = (safeIndex + 1) % total;
+    setDirState({ prevIndex: safeIndex, dir: 1 });
     onSelectChapter(nextIndex);
   };
 
@@ -45,100 +99,173 @@ export function SpecHud({
     }
   };
 
+  const handlePointerMove = (event: PointerEvent<HTMLElement>) => {
+    if (reducedMotion || !plateRef.current) return;
+    const rect = plateRef.current.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const px = ((event.clientX - rect.left) / rect.width) * 100;
+    const py = ((event.clientY - rect.top) / rect.height) * 100;
+    const rx = ((py - 50) / 50) * -2.2;
+    const ry = ((px - 50) / 50) * 2.4;
+    plateRef.current.style.setProperty("--hud-mx", `${px.toFixed(1)}%`);
+    plateRef.current.style.setProperty("--hud-my", `${py.toFixed(1)}%`);
+    plateRef.current.style.setProperty("--hud-rx", `${rx.toFixed(2)}deg`);
+    plateRef.current.style.setProperty("--hud-ry", `${ry.toFixed(2)}deg`);
+  };
+
+  const handlePointerLeave = () => {
+    if (!plateRef.current) return;
+    plateRef.current.style.setProperty("--hud-mx", "50%");
+    plateRef.current.style.setProperty("--hud-my", "35%");
+    plateRef.current.style.setProperty("--hud-rx", "0deg");
+    plateRef.current.style.setProperty("--hud-ry", "0deg");
+  };
+
   return (
     <div
       onKeyDown={handleKeyDown}
-      className="w-full max-w-[760px] mx-auto flex flex-col gap-3 sm:gap-4"
+      className="w-full max-w-[780px] mx-auto flex flex-col gap-3 sm:gap-4"
+      style={{ perspective: "1100px" }}
     >
       {/* 2D Showroom Carousel Preview when prefers-reduced-motion: reduce is active */}
       {reducedMotion ? (
-        <div className="glass-surface rounded-2xl border border-graphite/12 p-4 sm:p-6 shadow-md">
-          <div className="relative mx-auto flex h-56 sm:h-72 w-full items-center justify-center overflow-hidden rounded-xl border border-graphite/10 bg-pearl/90 p-4">
+        <div className="glass-surface rounded-2xl p-4 sm:p-6 shadow-md">
+          <div className="relative mx-auto flex h-56 sm:h-72 w-full items-center justify-center overflow-hidden rounded-xl border border-white/55 bg-white/40 p-4">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={activeChapter.previewImage}
               alt={activeChapter.previewAlt}
               className="max-h-full max-w-full rounded-lg object-contain shadow-sm"
             />
-            <span className="absolute top-3 left-3 rounded-full border border-graphite/12 bg-white/90 px-2.5 py-1 font-mono tabular-nums text-[11px] uppercase tracking-[0.14em] text-graphite">
+            <span className="absolute top-3 left-3 rounded-full border border-white/60 bg-white/75 px-2.5 py-1 font-mono tabular-nums text-[11px] uppercase tracking-[0.14em] text-graphite">
               {activeChapter.counterLabel}
             </span>
           </div>
         </div>
       ) : null}
 
-      {/* Centered Car-Showroom Spec Plate */}
+      {/* Centered Spatial Showroom Spec Plate (Blurred Liquid Glass + 3D Typography) */}
       <article
+        ref={plateRef}
         id={`showcase-chapter-${activeChapter.key}`}
+        onPointerMove={handlePointerMove}
+        onPointerLeave={handlePointerLeave}
         aria-label={`Showroom service ${activeChapter.counterLabel}: ${activeChapter.title}`}
-        className="glass-surface rounded-2xl border border-graphite/12 p-3 sm:p-5 shadow-xl backdrop-blur-xl"
+        style={
+          reducedMotion
+            ? undefined
+            : {
+                transform:
+                  "perspective(1100px) rotateX(var(--hud-rx, 0deg)) rotateY(var(--hud-ry, 0deg))",
+              }
+        }
+        className="glass-surface prismatic-border-hover relative overflow-hidden rounded-3xl p-3.5 sm:p-5.5 shadow-[0_24px_64px_rgba(17,19,24,0.14)] transition-transform duration-200 ease-out"
       >
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={activeChapter.key}
-            initial={reducedMotion ? false : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reducedMotion ? undefined : { opacity: 0, y: -6 }}
-            transition={{ duration: reducedMotion ? 0 : 0.2, ease: [0.16, 1, 0.3, 1] }}
-          >
-            {/* Top Micro-Bar: Counter + Eyebrow + Starting INR Price + Turnaround */}
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="inline-flex shrink-0 items-center rounded-md border border-solar/30 bg-solar/10 px-2 py-0.5 font-mono tabular-nums text-[11px] font-semibold uppercase tracking-[0.16em] text-amber-800">
-                  {activeChapter.counterLabel}
-                </span>
-                <span className="hidden sm:inline truncate font-mono text-[11px] uppercase tracking-[0.16em] text-slate-text">
-                  {activeChapter.eyebrow}
-                </span>
-              </div>
+        {/* Subtle Pointer-Following Specular Highlight across Blurred Card */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-75"
+          style={{
+            background:
+              "radial-gradient(360px circle at var(--hud-mx, 50%) var(--hud-my, 35%), rgba(255,255,255,0.45), rgba(245,158,11,0.08) 45%, transparent 72%)",
+          }}
+        />
 
-              <div className="flex items-center gap-2 shrink-0">
-                <span className="hidden sm:inline-flex items-center gap-1 font-mono tabular-nums text-[11px] text-slate-text">
-                  <Clock className="h-3 w-3 text-solar" aria-hidden="true" />
-                  <span>{activeChapter.turnaround}</span>
-                </span>
-                <span className="inline-flex items-center rounded-md border border-amber-700/20 bg-amber-500/10 px-2.5 py-0.5 font-mono tabular-nums text-xs sm:text-[13px] font-semibold text-amber-700">
-                  {activeChapter.startingPriceLabel}
-                </span>
-              </div>
-            </div>
-
-            {/* Active Showroom Service Title (Unbounded Display) */}
-            <h2 className="mt-1.5 sm:mt-2 font-display font-semibold text-[clamp(1.2rem,2.8vw,2.35rem)] sm:text-[clamp(1.35rem,2.8vw,2.35rem)] leading-[1.08] tracking-[-0.025em] text-balance text-graphite">
-              {activeChapter.title}
-            </h2>
-
-            {/* Concise 1-Line Summary (Plus Jakarta Sans) */}
-            <p className="mt-1 font-sans text-xs sm:text-[15px] leading-snug text-slate-text line-clamp-1">
-              {activeChapter.summary}
-            </p>
-
-            {/* Compact Scannable Deliverable Pills */}
-            <ul
-              className="mt-2 sm:mt-3 flex flex-wrap gap-1.5 sm:gap-2"
-              aria-label={`${activeChapter.title} deliverables`}
+        <div className="relative z-10 overflow-hidden" style={{ perspective: "950px" }}>
+          <AnimatePresence mode="wait" initial={false} custom={dirState.dir}>
+            <motion.div
+              key={activeChapter.key}
+              custom={dirState.dir}
+              variants={reducedMotion ? undefined : SPATIAL_VARIANTS}
+              initial={reducedMotion ? false : "enter"}
+              animate="center"
+              exit={reducedMotion ? undefined : "exit"}
+              transition={{
+                duration: reducedMotion ? 0 : 0.34,
+                ease: [0.16, 1, 0.3, 1],
+              }}
+              style={{ transformStyle: "preserve-3d" }}
             >
-              {activeChapter.deliverables.map((item, idx) => (
-                <li
-                  key={item.label}
-                  className={`${
-                    idx === 2 ? "hidden sm:inline-flex" : "inline-flex"
-                  } items-center gap-1.5 rounded-lg border border-graphite/10 bg-white/85 px-2 sm:px-2.5 py-0.5 sm:py-1 shadow-2xs`}
-                >
-                  <span className="font-sans text-[11px] sm:text-xs font-medium text-graphite">
-                    {item.label}
+              {/* Top Micro-Bar: Counter + Eyebrow + Starting INR Price + Turnaround */}
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="inline-flex shrink-0 items-center rounded-full border border-solar/35 bg-solar/15 px-2.5 py-0.5 font-mono tabular-nums text-[11px] font-semibold uppercase tracking-[0.16em] text-amber-900">
+                    {activeChapter.counterLabel}
                   </span>
-                  <span className="font-mono tabular-nums text-[10px] sm:text-[11px] font-semibold text-amber-700 whitespace-nowrap">
-                    {item.priceTag}
+                  <span className="hidden sm:inline truncate font-mono text-[11px] uppercase tracking-[0.16em] text-slate-text">
+                    {activeChapter.eyebrow}
                   </span>
-                </li>
-              ))}
-            </ul>
-          </motion.div>
-        </AnimatePresence>
+                </div>
 
-        {/* Unified Showroom Controls (< 5 Dots >) + Direct CTA */}
-        <div className="mt-2.5 sm:mt-4 flex items-center justify-between gap-2 border-t border-graphite/[0.08] pt-2 sm:pt-3">
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="hidden sm:inline-flex items-center gap-1 font-mono tabular-nums text-[11px] text-slate-text">
+                    <Clock className="h-3 w-3 text-solar" aria-hidden="true" />
+                    <span>{activeChapter.turnaround}</span>
+                  </span>
+                  <span className="inline-flex items-center rounded-full border border-amber-700/25 bg-amber-500/12 px-3 py-0.5 font-mono tabular-nums text-xs sm:text-[13px] font-semibold text-amber-800">
+                    {activeChapter.startingPriceLabel}
+                  </span>
+                </div>
+              </div>
+
+              {/* Active Showroom Service Title with Spatial Tracking Reveal */}
+              <motion.h2
+                initial={
+                  reducedMotion
+                    ? false
+                    : { opacity: 0, letterSpacing: "0.02em", y: 6 }
+                }
+                animate={{ opacity: 1, letterSpacing: "-0.025em", y: 0 }}
+                transition={{ duration: reducedMotion ? 0 : 0.38, ease: [0.16, 1, 0.3, 1] }}
+                className="mt-2 font-display font-semibold text-[clamp(1.2rem,2.8vw,2.3rem)] leading-[1.08] text-balance text-graphite"
+              >
+                {activeChapter.title}
+              </motion.h2>
+
+              {/* Concise Summary */}
+              <motion.p
+                initial={reducedMotion ? false : { opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: reducedMotion ? 0 : 0.35, delay: reducedMotion ? 0 : 0.04 }}
+                className="mt-1.5 font-sans text-xs sm:text-[15px] leading-snug text-slate-text line-clamp-2"
+              >
+                {activeChapter.summary}
+              </motion.p>
+
+              {/* Staggered Kinetic Deliverable Pills */}
+              <ul
+                className="mt-2.5 sm:mt-3.5 flex flex-wrap gap-1.5 sm:gap-2"
+                aria-label={`${activeChapter.title} deliverables`}
+              >
+                {activeChapter.deliverables.map((item, idx) => (
+                  <motion.li
+                    key={item.label}
+                    initial={reducedMotion ? false : { opacity: 0, y: 8, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    transition={{
+                      duration: reducedMotion ? 0 : 0.28,
+                      delay: reducedMotion ? 0 : 0.05 + idx * 0.05,
+                      ease: [0.16, 1, 0.3, 1],
+                    }}
+                    className={`${
+                      idx === 2 ? "hidden sm:inline-flex" : "inline-flex"
+                    } items-center gap-1.5 rounded-full border border-white/65 bg-white/46 backdrop-blur-md px-3 py-1 shadow-2xs`}
+                  >
+                    <span className="font-sans text-[11px] sm:text-xs font-medium text-graphite">
+                      {item.label}
+                    </span>
+                    <span className="font-mono tabular-nums text-[10px] sm:text-[11px] font-semibold text-amber-800 whitespace-nowrap">
+                      {item.priceTag}
+                    </span>
+                  </motion.li>
+                ))}
+              </ul>
+            </motion.div>
+          </AnimatePresence>
+        </div>
+
+        {/* Unified Showroom Controls (< 5 Dots >) + Soft Gradient-Outline Pill CTAs */}
+        <div className="relative z-10 mt-3 sm:mt-4 flex items-center justify-between gap-2 border-t border-white/50 pt-2.5 sm:pt-3.5">
           {/* Circular Previous / Next Arrows + 5 Clickable Dots */}
           <div
             className="flex items-center gap-0.5 sm:gap-1.5 shrink-0"
@@ -149,7 +276,7 @@ export function SpecHud({
               type="button"
               onClick={handlePrev}
               aria-label="Previous service"
-              className="inline-flex min-h-[44px] min-w-[38px] sm:min-w-[44px] items-center justify-center rounded-full border border-graphite/15 bg-white/90 text-graphite shadow-2xs transition-colors hover:bg-graphite hover:text-pearl cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+              className="soft-pill-btn prismatic-border-hover inline-flex min-h-[44px] min-w-[40px] sm:min-w-[44px] items-center justify-center border border-white/65 bg-white/50 backdrop-blur-md text-graphite shadow-2xs hover:bg-graphite hover:text-pearl cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -184,23 +311,38 @@ export function SpecHud({
               type="button"
               onClick={handleNext}
               aria-label="Next service"
-              className="inline-flex min-h-[44px] min-w-[38px] sm:min-w-[44px] items-center justify-center rounded-full border border-graphite/15 bg-white/90 text-graphite shadow-2xs transition-colors hover:bg-graphite hover:text-pearl cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+              className="soft-pill-btn prismatic-border-hover inline-flex min-h-[44px] min-w-[40px] sm:min-w-[44px] items-center justify-center border border-white/65 bg-white/50 backdrop-blur-md text-graphite shadow-2xs hover:bg-graphite hover:text-pearl cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
             >
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
 
-          {/* Direct Configurator Pre-Selection CTA */}
-          <button
-            type="button"
-            onClick={() => onAddToEstimate(activeChapter.familyId)}
-            aria-label={`Add to My Estimate: ${activeChapter.title}`}
-            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 sm:gap-2 rounded-xl bg-graphite px-3 sm:px-4 py-2 sm:py-2.5 font-sans text-xs sm:text-sm font-medium text-pearl shadow-xs transition-colors hover:bg-graphite/90 prismatic-border-hover cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
-          >
-            <span className="sm:hidden">Add to Estimate</span>
-            <span className="hidden sm:inline">Add to My Estimate</span>
-            <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-solar" aria-hidden="true" />
-          </button>
+          {/* Direct Explore Samples + Configurator Pre-Selection Soft Pill CTAs */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => onExploreService(activeChapter.familyId)}
+              data-cursor-label="SAMPLES"
+              aria-label={`Explore samples and details for ${activeChapter.title}`}
+              className="soft-pill-btn prismatic-border-hover inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 border border-white/65 bg-white/55 backdrop-blur-md px-3.5 sm:px-4 py-2 font-sans text-xs sm:text-sm font-semibold text-graphite shadow-2xs hover:bg-white/80 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+            >
+              <Eye className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-solar" aria-hidden="true" />
+              <span className="sm:hidden">Samples</span>
+              <span className="hidden sm:inline">Explore Samples</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onAddToEstimate(activeChapter.familyId)}
+              data-cursor-label="SELECT"
+              aria-label={`Add to My Estimate: ${activeChapter.title}`}
+              className="soft-pill-btn prismatic-border-hover inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 sm:gap-2 bg-graphite px-3.5 sm:px-5 py-2 sm:py-2.5 font-sans text-xs sm:text-sm font-semibold text-pearl shadow-xs hover:bg-graphite/95 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+            >
+              <span className="sm:hidden">Select</span>
+              <span className="hidden sm:inline">Add to My Estimate</span>
+              <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-solar" aria-hidden="true" />
+            </button>
+          </div>
         </div>
       </article>
     </div>

@@ -4,6 +4,7 @@ import { useRef } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
+import { motion, useScroll, useTransform } from "framer-motion";
 import { ArrowRight, Clock, Compass, IndianRupee, Nfc } from "lucide-react";
 import { trackStudioEvent } from "@/lib/analytics";
 import { useStudioRuntime } from "@/components/motion/StudioRuntimeProvider";
@@ -34,6 +35,12 @@ function renderPillIcon(icon: SpecPill["icon"]) {
 export function HeroSection() {
   const heroRef = useRef<HTMLElement | null>(null);
   const { scrollStateRef, reducedMotion, scrollToTarget } = useStudioRuntime();
+  const { scrollYProgress } = useScroll({
+    target: heroRef,
+    offset: ["start start", "end start"],
+  });
+  const heroContentY = useTransform(scrollYProgress, [0, 1], [0, -48]);
+  const heroContentOpacity = useTransform(scrollYProgress, [0, 0.78, 1], [1, 0.45, 0.12]);
 
   useGSAP(
     () => {
@@ -78,12 +85,20 @@ export function HeroSection() {
       <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-10">
         <div className="flex flex-col md:flex-row md:items-center gap-3 md:gap-10">
           {/* Left column (bottom on mobile when 3D is live so upper 3D card has zero collision) */}
-          <div
+          <motion.div
+            initial={reducedMotion ? false : { opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: reducedMotion ? 0 : 0.65, ease: [0.16, 1, 0.3, 1] }}
+            style={
+              reducedMotion
+                ? undefined
+                : { y: heroContentY, opacity: heroContentOpacity }
+            }
             className={`w-full md:w-[52%] pointer-events-auto ${
               reducedMotion ? "order-1" : "order-2 md:order-1"
             }`}
           >
-            <div className="inline-flex items-center gap-2 rounded-full border border-graphite/12 bg-white/80 backdrop-blur-md px-3.5 py-1.5 mb-4 md:mb-6 shadow-xs">
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/60 bg-white/45 backdrop-blur-xl px-3.5 py-1.5 mb-4 md:mb-6 shadow-xs">
               <span
                 className="inline-block h-2 w-2 rounded-full bg-solar"
                 aria-hidden="true"
@@ -107,7 +122,8 @@ export function HeroSection() {
               <button
                 type="button"
                 onClick={handlePrimaryCta}
-                className="inline-flex items-center gap-2 rounded-xl bg-graphite px-5 py-3 text-sm sm:text-base font-medium text-pearl shadow-sm transition-colors hover:bg-graphite/90 prismatic-border-hover cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+                data-cursor-label="BUILD"
+                className="soft-pill-btn prismatic-border-hover inline-flex min-h-[48px] items-center gap-2.5 bg-graphite px-6 py-3 text-sm sm:text-base font-semibold text-pearl shadow-[0_14px_30px_-10px_rgba(17,19,24,0.45)] hover:bg-graphite/95 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
               >
                 <span>Build Your Project</span>
                 <ArrowRight className="h-4 w-4 text-solar" aria-hidden="true" />
@@ -116,7 +132,8 @@ export function HeroSection() {
               <button
                 type="button"
                 onClick={handleSecondaryCta}
-                className="inline-flex items-center gap-2 rounded-xl glass-surface px-5 py-3 text-sm sm:text-base font-medium text-graphite shadow-xs transition-colors hover:bg-white/95 prismatic-border-hover cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+                data-cursor-label="WORK"
+                className="soft-pill-btn prismatic-border-hover glass-surface inline-flex min-h-[48px] items-center gap-2 px-6 py-3 text-sm sm:text-base font-semibold text-graphite shadow-xs hover:bg-white/75 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
               >
                 <span>View Work</span>
               </button>
@@ -126,14 +143,14 @@ export function HeroSection() {
               {HERO_SPEC_PILLS.map((pill) => (
                 <span
                   key={pill.label}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-graphite/10 bg-white/80 backdrop-blur-sm px-3 py-1.5 font-mono tabular-nums text-xs text-graphite shadow-2xs"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/55 bg-white/45 backdrop-blur-xl px-3 py-1.5 font-mono tabular-nums text-xs text-graphite shadow-2xs"
                 >
                   {renderPillIcon(pill.icon)}
                   <span>{pill.label}</span>
                 </span>
               ))}
             </div>
-          </div>
+          </motion.div>
 
           {/* Right column (upper stage on mobile when 3D is live, right half on desktop) */}
           <div

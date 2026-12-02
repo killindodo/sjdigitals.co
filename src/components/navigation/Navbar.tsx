@@ -2,25 +2,54 @@
 
 import { useEffect, useState, type MouseEvent } from "react";
 import Image from "next/image";
-import { ArrowUpRight, Menu, X } from "lucide-react";
+import { motion, useScroll, useMotionValueEvent } from "framer-motion";
+import { ArrowUpRight, Menu, Sparkles, X } from "lucide-react";
 import { BRAND_CONFIG } from "@/data/brand";
 import { trackStudioEvent } from "@/lib/analytics";
 import { useStudioRuntime } from "@/components/motion/StudioRuntimeProvider";
 
 interface NavLinkItem {
+  readonly id: string;
   readonly label: string;
   readonly href: string;
+  readonly sectionSelector: string;
 }
 
 const NAV_LINKS: readonly NavLinkItem[] = [
-  { label: "Showcase", href: "#showcase" },
-  { label: "Packages", href: "#studio-map" },
-  { label: "Selected Work", href: "#selected-work" },
+  {
+    id: "showcase",
+    label: "Showcase",
+    href: "#showcase",
+    sectionSelector: "#services-showroom",
+  },
+  {
+    id: "packages",
+    label: "Packages",
+    href: "#studio-map",
+    sectionSelector: "#studio-map",
+  },
+  {
+    id: "selected-work",
+    label: "Client Work",
+    href: "#selected-work",
+    sectionSelector: "#selected-work",
+  },
 ] as const;
 
 export function Navbar() {
-  const { scrollToTarget } = useStudioRuntime();
+  const { scrollToTarget, reducedMotion } = useStudioRuntime();
+  const { scrollY } = useScroll();
+
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
+  const [activeNavId, setActiveNavId] = useState<string>("showcase");
+
+  useMotionValueEvent(scrollY, "change", (latest) => {
+    const scrolledNow = latest > 36;
+    if (scrolledNow !== isScrolled) {
+      setIsScrolled(scrolledNow);
+    }
+  });
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -33,10 +62,42 @@ export function Navbar() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [mobileOpen]);
 
-  const handleNavJump = (event: MouseEvent<HTMLAnchorElement>, target: string) => {
+  // Highlight active section pill dynamically as visitor scrolls
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
+    const elements = NAV_LINKS.map((link) => ({
+      id: link.id,
+      el: document.querySelector(link.sectionSelector),
+    })).filter((entry): entry is { id: string; el: Element } => Boolean(entry.el));
+
+    if (elements.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            const matched = elements.find((item) => item.el === entry.target);
+            if (matched) {
+              setActiveNavId(matched.id);
+            }
+          }
+        }
+      },
+      { rootMargin: "-35% 0px -45% 0px", threshold: 0.01 },
+    );
+
+    elements.forEach(({ el }) => observer.observe(el));
+    return () => observer.disconnect();
+  }, []);
+
+  const handleNavJump = (
+    event: MouseEvent<HTMLAnchorElement>,
+    item: NavLinkItem | { id: string; href: string },
+  ) => {
     event.preventDefault();
     setMobileOpen(false);
-    scrollToTarget(target);
+    setActiveNavId(item.id);
+    scrollToTarget(item.href);
   };
 
   const handleCtaClick = (ctaLocation: "navbar" | "navbar_mobile") => {
@@ -46,97 +107,153 @@ export function Navbar() {
   };
 
   return (
-    <header className="fixed top-0 inset-x-0 z-40 bg-[#F7F7F5]/95 backdrop-blur-md border-b border-graphite/[0.08] pointer-events-auto">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-10">
-        <a
-          href="#hero"
-          onClick={(e) => handleNavJump(e, "#hero")}
-          className="inline-flex items-center gap-2.5 rounded-lg py-1 pr-2 text-graphite focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
-        >
-          <Image
-            src="/media/sjlogo.webp"
-            alt={`${BRAND_CONFIG.brandName} logo`}
-            width={800}
-            height={333}
-            priority
-            className="h-8 sm:h-9 w-auto object-contain shrink-0"
-          />
-          <span className="font-sans text-base sm:text-[17px] font-bold tracking-tight text-graphite">
-            {BRAND_CONFIG.brandName}
-          </span>
-        </a>
-
-        <nav
-          aria-label="Primary studio navigation"
-          className="hidden md:flex items-center gap-1"
-        >
-          {NAV_LINKS.map((item) => (
-            <a
-              key={item.href}
-              href={item.href}
-              onClick={(e) => handleNavJump(e, item.href)}
-              className="rounded-lg px-3.5 py-2 text-sm font-medium text-slate-text transition-colors hover:bg-graphite/[0.05] hover:text-graphite focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
-            >
-              {item.label}
-            </a>
-          ))}
-        </nav>
-
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => handleCtaClick("navbar")}
-            className="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-graphite px-4 py-2 text-sm font-medium text-pearl shadow-sm transition-colors hover:bg-graphite/90 prismatic-border-hover cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+    <header className="fixed top-2.5 sm:top-4 inset-x-0 z-40 px-3 sm:px-6 pointer-events-none">
+      <div
+        className={`pointer-events-auto mx-auto transition-all duration-300 ease-out rounded-[26px] border border-white/65 backdrop-blur-2xl ${
+          isScrolled
+            ? "max-w-5xl bg-white/58 shadow-[0_18px_48px_rgba(17,19,24,0.14),inset_0_1px_0_rgba(255,255,255,0.88)]"
+            : "max-w-6xl bg-white/44 shadow-[0_12px_34px_rgba(17,19,24,0.08),inset_0_1px_0_rgba(255,255,255,0.8)]"
+        }`}
+      >
+        <div className="flex h-[64px] sm:h-[70px] items-center justify-between gap-3 px-3.5 sm:px-5">
+          {/* Sculpted Emblem + Display Typography Brand Signature */}
+          <a
+            href="#hero"
+            onClick={(e) => handleNavJump(e, { id: "showcase", href: "#hero" })}
+            data-cursor-label="HOME"
+            className="group inline-flex items-center gap-3 rounded-2xl py-1 pr-2 text-graphite transition-transform duration-200 hover:scale-[1.01] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
           >
-            <span>Build Your Project</span>
-            <ArrowUpRight className="h-4 w-4 text-solar" aria-hidden="true" />
-          </button>
+            <div className="relative flex items-center justify-center shrink-0">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 rounded-full bg-gradient-to-tr from-[#38BDF8]/30 via-[#A855F7]/25 to-[#F59E0B]/35 blur-md transition-opacity duration-300 group-hover:opacity-100 opacity-75"
+              />
+              <Image
+                src="/media/sjlogo.webp"
+                alt={`${BRAND_CONFIG.brandName} logo`}
+                width={800}
+                height={333}
+                priority
+                className="relative h-10 sm:h-11 w-auto object-contain shrink-0"
+              />
+            </div>
 
-          <button
-            type="button"
-            onClick={() => setMobileOpen((prev) => !prev)}
-            aria-expanded={mobileOpen}
-            aria-controls="mobile-studio-nav"
-            aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
-            className="md:hidden inline-flex h-10 w-10 items-center justify-center rounded-xl border border-graphite/12 bg-white/80 text-graphite transition-colors hover:bg-white cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+            <span className="flex flex-col border-l border-graphite/12 pl-3">
+              <span className="flex items-center gap-1.5">
+                <span className="font-display text-[13px] sm:text-[15.5px] font-bold tracking-[-0.03em] text-graphite leading-none">
+                  Suryajyoti
+                </span>
+                <span className="hidden xs:inline-block sm:inline-block rounded-full border border-amber-500/35 bg-gradient-to-r from-amber-400/20 to-orange-400/20 px-1.5 py-0.5 font-mono text-[8.5px] font-bold uppercase tracking-[0.14em] text-amber-900">
+                  Digitals
+                </span>
+              </span>
+              <span className="mt-1 flex items-center gap-1.5 font-mono text-[8.5px] sm:text-[9.5px] font-medium uppercase tracking-[0.16em] text-slate-text leading-none whitespace-nowrap">
+                <span
+                  className="inline-block h-1.5 w-1.5 rounded-full bg-solar"
+                  aria-hidden="true"
+                />
+                <span>Spatial Studio // Gaya</span>
+              </span>
+            </span>
+          </a>
+
+          {/* Center Spatial Pill Navigation with Spring Active Capsule */}
+          <nav
+            aria-label="Primary studio navigation"
+            className="hidden md:flex items-center gap-1 rounded-full border border-white/60 bg-white/40 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] backdrop-blur-xl"
           >
-            {mobileOpen ? (
-              <X className="h-5 w-5" aria-hidden="true" />
-            ) : (
-              <Menu className="h-5 w-5" aria-hidden="true" />
-            )}
-          </button>
-        </div>
-      </div>
+            {NAV_LINKS.map((item) => {
+              const isActive = activeNavId === item.id;
+              return (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  onClick={(e) => handleNavJump(e, item)}
+                  className={`relative rounded-full px-4 py-2 font-display text-[11.5px] font-medium tracking-[-0.01em] transition-colors prismatic-border-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite ${
+                    isActive
+                      ? "text-pearl"
+                      : "text-graphite/80 hover:text-graphite"
+                  }`}
+                >
+                  {isActive ? (
+                    <motion.span
+                      layoutId="spatial-nav-active-pill"
+                      transition={
+                        reducedMotion
+                          ? { duration: 0 }
+                          : { type: "spring", stiffness: 360, damping: 32 }
+                      }
+                      className="absolute inset-0 rounded-full bg-graphite shadow-sm"
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                  <span className="relative z-10">{item.label}</span>
+                </a>
+              );
+            })}
+          </nav>
 
-      {mobileOpen ? (
-        <div
-          id="mobile-studio-nav"
-          className="md:hidden border-t border-graphite/10 bg-pearl/95 backdrop-blur-lg px-4 py-4 shadow-lg"
-        >
-          <nav aria-label="Mobile studio navigation" className="flex flex-col gap-1.5">
-            {NAV_LINKS.map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                onClick={(e) => handleNavJump(e, item.href)}
-                className="flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium text-graphite transition-colors hover:bg-graphite/[0.05]"
-              >
-                <span>{item.label}</span>
-                <ArrowUpRight className="h-4 w-4 text-slate-text" aria-hidden="true" />
-              </a>
-            ))}
+          {/* Soft Futuristic CTA Pill + Mobile Toggle */}
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => handleCtaClick("navbar_mobile")}
-              className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-graphite px-4 py-3 text-sm font-medium text-pearl shadow-sm transition-colors hover:bg-graphite/90 cursor-pointer"
+              onClick={() => handleCtaClick("navbar")}
+              data-cursor-label="BUILD"
+              className="hidden sm:inline-flex soft-pill-btn prismatic-border-hover min-h-[42px] items-center gap-2 bg-graphite px-5 py-2 font-display text-[11.5px] font-semibold tracking-[-0.01em] text-pearl shadow-[0_10px_24px_-8px_rgba(17,19,24,0.45)] hover:bg-graphite/95 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
             >
-              <span>Build Your Project</span>
-              <ArrowUpRight className="h-4 w-4 text-solar" aria-hidden="true" />
+              <Sparkles className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+              <span>Start Project</span>
+              <ArrowUpRight className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
             </button>
-          </nav>
+
+            <button
+              type="button"
+              onClick={() => setMobileOpen((prev) => !prev)}
+              aria-expanded={mobileOpen}
+              aria-controls="mobile-studio-nav"
+              aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
+              className="md:hidden soft-pill-btn prismatic-border-hover inline-flex h-11 w-11 items-center justify-center border border-white/65 bg-white/55 text-graphite backdrop-blur-md hover:bg-white cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+            >
+              {mobileOpen ? (
+                <X className="h-5 w-5" aria-hidden="true" />
+              ) : (
+                <Menu className="h-5 w-5" aria-hidden="true" />
+              )}
+            </button>
+          </div>
         </div>
-      ) : null}
+
+        {/* Mobile Spatial Drawer inside Floating Capsule */}
+        {mobileOpen ? (
+          <div
+            id="mobile-studio-nav"
+            className="md:hidden border-t border-white/50 bg-pearl/78 backdrop-blur-2xl rounded-b-[26px] px-4 py-4 shadow-lg"
+          >
+            <nav aria-label="Mobile studio navigation" className="flex flex-col gap-1.5">
+              {NAV_LINKS.map((item) => (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  onClick={(e) => handleNavJump(e, item)}
+                  className="soft-pill-btn prismatic-border-hover flex items-center justify-between px-4 py-3 font-display text-xs font-medium text-graphite hover:bg-white/65"
+                >
+                  <span>{item.label}</span>
+                  <ArrowUpRight className="h-4 w-4 text-solar" aria-hidden="true" />
+                </a>
+              ))}
+              <button
+                type="button"
+                onClick={() => handleCtaClick("navbar_mobile")}
+                className="mt-2 soft-pill-btn prismatic-border-hover inline-flex w-full min-h-[44px] items-center justify-center gap-2 bg-graphite px-5 py-3 font-display text-xs font-semibold text-pearl shadow-sm cursor-pointer"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+                <span>Start Your Project</span>
+                <ArrowUpRight className="h-4 w-4 text-solar" aria-hidden="true" />
+              </button>
+            </nav>
+          </div>
+        ) : null}
+      </div>
     </header>
   );
 }

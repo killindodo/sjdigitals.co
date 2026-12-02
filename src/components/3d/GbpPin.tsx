@@ -134,12 +134,72 @@ function createTeardropPinShape(): THREE.Shape {
   return shape;
 }
 
+function createGooglePinColorTexture(): THREE.CanvasTexture {
+  const size = 512;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+
+  if (ctx) {
+    // Pin shape spans x in [-0.45, +0.45] (width 0.90), y in [-0.58, +0.66] (height 1.24)
+    // Pin head center is at (0, +0.22): u = 0.5, v = (0.22 - (-0.58)) / 1.24 = 0.645 -> canvasY = (1 - 0.645) * 512 = 182
+    const cx = size * 0.5;
+    const cy = size * (1 - (0.22 + 0.58) / 1.24);
+
+    // Base fill: Google Green (#34A853) for lower-right & tip
+    ctx.fillStyle = "#34A853";
+    ctx.fillRect(0, 0, size, size);
+
+    // Upper-left / Top arch: Google Red (#EA4335)
+    ctx.fillStyle = "#EA4335";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(0, cy + 20);
+    ctx.lineTo(0, 0);
+    ctx.lineTo(size * 0.62, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    // Right / Upper-right quadrant: Google Blue (#4285F4)
+    ctx.fillStyle = "#4285F4";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(size * 0.62, 0);
+    ctx.lineTo(size, 0);
+    ctx.lineTo(size, cy + 54);
+    ctx.closePath();
+    ctx.fill();
+
+    // Lower-left curve: Google Yellow (#FBBC04)
+    ctx.fillStyle = "#FBBC04";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(0, cy + 20);
+    ctx.lineTo(0, size * 0.72);
+    ctx.lineTo(cx - 24, size);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 export function GbpPin() {
   const pinGroupRef = useRef<THREE.Group>(null);
   const pulseRingRef = useRef<THREE.Mesh>(null);
   const pulseMatRef = useRef<THREE.MeshBasicMaterial>(null);
   const catalogGroupRef = useRef<THREE.Group>(null);
   const catalogMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  const pinBodyMatRef = useRef<THREE.MeshPhysicalMaterial>(null);
 
   const geometries = useMemo(() => {
     // 1. Frosted-glass architectural card body
@@ -172,7 +232,7 @@ export function GbpPin() {
     // 3. Exact 4:3 textured front card face + matte pearl back face
     const faceGeo = createUvNormalizedRoundedPlane(FACE_W, FACE_H, 0.09, 18);
 
-    // 4. Sculpted architectural map pin body
+    // 4. Sculpted Google-multicolored map pin body with normalized UVs
     const pinShape = createTeardropPinShape();
     const pinBodyGeo = new THREE.ExtrudeGeometry(pinShape, {
       depth: 0.13,
@@ -183,6 +243,15 @@ export function GbpPin() {
       curveSegments: 28,
     });
     pinBodyGeo.translate(0, 0, -0.065);
+    const pinPos = pinBodyGeo.attributes.position;
+    const pinUvs = new Float32Array(pinPos.count * 2);
+    for (let i = 0; i < pinPos.count; i++) {
+      const x = pinPos.getX(i);
+      const y = pinPos.getY(i);
+      pinUvs[i * 2] = THREE.MathUtils.clamp((x + 0.45) / 0.9, 0, 1);
+      pinUvs[i * 2 + 1] = THREE.MathUtils.clamp((y + 0.58) / 1.24, 0, 1);
+    }
+    pinBodyGeo.setAttribute("uv", new THREE.BufferAttribute(pinUvs, 2));
 
     // 5. Brushed-gold inner collar ring inside aperture
     const pinRingGeo = new THREE.TorusGeometry(0.195, 0.038, 22, 48);
@@ -219,11 +288,18 @@ export function GbpPin() {
 
   useEffect(() => {
     const mat = catalogMatRef.current;
+    const pinMat = pinBodyMatRef.current;
     const catalogTex = createWhatsappCatalogTexture();
+    const pinColorTex = createGooglePinColorTexture();
+
     if (mat) {
       mat.map = catalogTex;
       mat.emissiveMap = catalogTex;
       mat.needsUpdate = true;
+    }
+    if (pinMat) {
+      pinMat.map = pinColorTex;
+      pinMat.needsUpdate = true;
     }
 
     return () => {
@@ -231,7 +307,11 @@ export function GbpPin() {
         mat.map = null;
         mat.emissiveMap = null;
       }
+      if (pinMat) {
+        pinMat.map = null;
+      }
       catalogTex.dispose();
+      pinColorTex.dispose();
     };
   }, []);
 
@@ -334,45 +414,48 @@ export function GbpPin() {
         </mesh>
       </group>
 
-      {/* Floating 3D Anodized-Graphite & Solar-Gold Architectural Map Pin */}
+      {/* Floating 3D Google-Multicolored Architectural Map Pin */}
       <group
         ref={pinGroupRef}
         position={[1.04, 0.24, 0.34]}
         rotation={[0.05, -0.28, -0.04]}
       >
-        {/* Anodized Graphite Pin Body */}
+        {/* Multicolored Google Maps Pin Body (Red / Blue / Yellow / Green) */}
         <mesh geometry={geometries.pinBodyGeo}>
-          <meshStandardMaterial
-            color="#111318"
-            metalness={0.84}
-            roughness={0.26}
+          <meshPhysicalMaterial
+            ref={pinBodyMatRef}
+            color="#FFFFFF"
+            metalness={0.14}
+            roughness={0.22}
+            clearcoat={0.85}
+            clearcoatRoughness={0.14}
             envMapIntensity={1.25}
           />
         </mesh>
 
-        {/* Brushed Solar-Gold Inner Aperture Ring */}
+        {/* Crisp Pearl-White Inner Aperture Ring */}
         <mesh geometry={geometries.pinRingGeo} position={[0, 0.22, 0]}>
           <meshStandardMaterial
-            color="#D97706"
-            metalness={0.92}
+            color="#FFFFFF"
+            metalness={0.18}
             roughness={0.2}
-            envMapIntensity={1.35}
+            envMapIntensity={1.2}
           />
         </mesh>
 
-        {/* Glowing Solar Gold Core Beacon */}
+        {/* Glowing Google-Blue Core Beacon */}
         <mesh position={[0, 0.22, 0]}>
           <sphereGeometry args={[0.088, 24, 24]} />
           <meshStandardMaterial
-            color="#F59E0B"
-            emissive="#D97706"
-            emissiveIntensity={0.45}
-            metalness={0.85}
-            roughness={0.2}
+            color="#4285F4"
+            emissive="#4285F4"
+            emissiveIntensity={0.35}
+            metalness={0.35}
+            roughness={0.18}
           />
         </mesh>
 
-        {/* Subtle Cyan/Gold Location Radar Pulse Below Apex */}
+        {/* Subtle Google-Blue Location Radar Pulse Below Apex */}
         <mesh
           ref={pulseRingRef}
           position={[0, -0.72, 0]}
@@ -381,9 +464,9 @@ export function GbpPin() {
           <ringGeometry args={[0.16, 0.20, 40]} />
           <meshBasicMaterial
             ref={pulseMatRef}
-            color="#D97706"
+            color="#4285F4"
             transparent
-            opacity={0.4}
+            opacity={0.45}
             depthWrite={false}
             side={THREE.DoubleSide}
           />

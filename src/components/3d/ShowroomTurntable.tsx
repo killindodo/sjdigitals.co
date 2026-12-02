@@ -10,19 +10,79 @@ import { BrandKitPedestal } from "./BrandKitPedestal";
 import { InvitePedestal } from "./InvitePedestal";
 import { disposeThreeResources } from "./studioGeometry";
 
-const PEDESTAL_COUNT = 5;
-const STEP_ANGLE = (Math.PI * 2) / PEDESTAL_COUNT; // 72 deg
+export const PEDESTAL_COUNT = 5;
+export const STEP_ANGLE = (Math.PI * 2) / PEDESTAL_COUNT; // 72 deg
 
 // Base scale normalization per pedestal so all 5 models feel balanced on the turntable
-const PEDESTAL_BASE_SCALES: readonly number[] = [
-  0.76, // 0: Monitor + QR stand
-  0.88, // 1: NFC Smart Card
-  0.82, // 2: BrandKitPedestal (Logo + Visiting Cards)
-  0.80, // 3: GbpPin + WhatsApp Catalog
-  0.74, // 4: InvitePedestal (9:16 Wedding Invite + Social Card)
+export const PEDESTAL_BASE_SCALES: readonly number[] = [
+  0.72, // 0: Monitor + QR stand
+  0.84, // 1: NFC Smart Card
+  0.78, // 2: BrandKitPedestal (Logo + Visiting Cards)
+  0.76, // 3: GbpPin + WhatsApp Catalog
+  0.70, // 4: InvitePedestal (9:16 Wedding Invite + Social Card)
 ];
 
-function createTurntableTicksTexture(): THREE.CanvasTexture {
+export interface PedestalLocalPose {
+  position: THREE.Vector3;
+  euler: THREE.Euler;
+  scale: number;
+  focus: number;
+}
+
+/**
+ * Shared exact math for any pedestal on the orbital turntable so SceneController
+ * can fly the Hero NFC card seamlessly into Pedestal #2's exact orbital slot.
+ */
+export function computePedestalLocalPose(
+  index: number,
+  radius: number,
+  turntableRotY: number,
+  t: number,
+  pointerX: number,
+  pointerY: number,
+): PedestalLocalPose {
+  const theta = index * STEP_ANGLE;
+  const worldAngle = theta + turntableRotY;
+  const delta = Math.atan2(Math.sin(worldAngle), Math.cos(worldAngle));
+  const rawFocus = THREE.MathUtils.clamp(1 - Math.abs(delta) / STEP_ANGLE, 0, 1);
+  const focus = rawFocus * rawFocus * (3 - 2 * rawFocus);
+
+  const frontness = Math.cos(worldAngle);
+  const sideScale = THREE.MathUtils.lerp(
+    0.36,
+    0.5,
+    THREE.MathUtils.clamp((frontness + 1) * 0.5, 0, 1),
+  );
+  const zoomScale = THREE.MathUtils.lerp(sideScale, 1.32, focus);
+  const scale = (PEDESTAL_BASE_SCALES[index] ?? 0.75) * zoomScale;
+
+  const radialR = radius + 0.48 * focus;
+  const floatY = Math.sin(t * 1.15 + index * 0.9) * (0.015 + 0.03 * focus);
+  const liftY = THREE.MathUtils.lerp(-0.14, 0.22, focus) + floatY;
+
+  const position = new THREE.Vector3(
+    radialR * Math.sin(theta),
+    liftY,
+    radialR * Math.cos(theta),
+  );
+
+  const idleYaw = Math.sin(t * 0.45 + index * 1.1) * 0.07 * focus;
+  const sideTurn = -delta * 0.14 * (1 - focus);
+  const euler = new THREE.Euler(
+    0.03 - pointerY * 0.14 * focus,
+    -turntableRotY + sideTurn + pointerX * 0.28 * focus + idleYaw,
+    pointerX * -0.03 * focus,
+    "XYZ",
+  );
+
+  return { position, euler, scale, focus };
+}
+
+/**
+ * Generates an ethereal soft-blurred circular orbital ring texture with feathered edges
+ * so the 5 floating services appear suspended in mid-air rather than on a solid platter.
+ */
+function createBlurredOrbitalRingTexture(): THREE.CanvasTexture {
   const size = 1024;
   const canvas = document.createElement("canvas");
   canvas.width = size;
@@ -32,61 +92,65 @@ function createTurntableTicksTexture(): THREE.CanvasTexture {
   if (ctx) {
     const cx = size / 2;
     const cy = size / 2;
+    ctx.clearRect(0, 0, size, size);
 
-    // Brushed graphite disk surface
-    const radialBg = ctx.createRadialGradient(cx, cy, 40, cx, cy, size * 0.5);
-    radialBg.addColorStop(0, "#191D28");
-    radialBg.addColorStop(0.68, "#12151D");
-    radialBg.addColorStop(1, "#0C0E13");
-    ctx.fillStyle = radialBg;
+    // 1. Wide soft-feathered radial mist halo (zero hard rim)
+    const mistGrad = ctx.createRadialGradient(cx, cy, 120, cx, cy, size * 0.49);
+    mistGrad.addColorStop(0, "rgba(255, 255, 255, 0.0)");
+    mistGrad.addColorStop(0.26, "rgba(212, 178, 248, 0.16)");
+    mistGrad.addColorStop(0.55, "rgba(132, 218, 248, 0.34)");
+    mistGrad.addColorStop(0.76, "rgba(253, 198, 152, 0.42)");
+    mistGrad.addColorStop(0.9, "rgba(245, 158, 11, 0.16)");
+    mistGrad.addColorStop(1, "rgba(255, 255, 255, 0.0)");
+    ctx.fillStyle = mistGrad;
     ctx.fillRect(0, 0, size, size);
 
-    // Subtle concentric frosted glass telemetry rings
-    const ringRadii = [150, 250, 345, 428, 472];
-    ringRadii.forEach((r, idx) => {
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.strokeStyle =
-        idx === 3 ? "rgba(217, 119, 6, 0.34)" : "rgba(247, 247, 245, 0.10)";
-      ctx.lineWidth = idx === 3 ? 2 : 1.25;
-      ctx.stroke();
-    });
-
-    // Radial degree tick markings around outer perimeter
-    for (let deg = 0; deg < 360; deg += 5) {
-      const rad = ((deg - 90) * Math.PI) / 180;
-      const isStation = deg % 72 === 0;
-      const isMajor = deg % 15 === 0;
-      const innerR = isStation ? 430 : isMajor ? 444 : 454;
-      const outerR = 468;
+    // 2. Luminous blurred orbital energy band matching the 5 circular paths
+    const bandRadius = size * 0.375;
+    for (let pass = 0; pass < 3; pass++) {
+      const bandGrad = ctx.createLinearGradient(0, size, size, 0);
+      bandGrad.addColorStop(0, "rgba(56, 189, 248, 0.34)");
+      bandGrad.addColorStop(0.5, "rgba(168, 85, 247, 0.30)");
+      bandGrad.addColorStop(1, "rgba(245, 158, 11, 0.36)");
 
       ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(rad) * innerR, cy + Math.sin(rad) * innerR);
-      ctx.lineTo(cx + Math.cos(rad) * outerR, cy + Math.sin(rad) * outerR);
-      ctx.strokeStyle = isStation
-        ? "#F59E0B"
-        : isMajor
-          ? "rgba(247, 247, 245, 0.42)"
-          : "rgba(247, 247, 245, 0.16)";
-      ctx.lineWidth = isStation ? 3.5 : isMajor ? 2 : 1;
+      ctx.arc(cx, cy, bandRadius, 0, Math.PI * 2);
+      ctx.strokeStyle = bandGrad;
+      ctx.lineWidth = pass === 0 ? 52 : pass === 1 ? 22 : 4;
+      ctx.globalAlpha = pass === 0 ? 0.25 : pass === 1 ? 0.38 : 0.45;
       ctx.stroke();
     }
+    ctx.globalAlpha = 1;
 
-    // Station spokes linking hub to the 5 pedestals
+    // 3. Faint dashed holographic telemetry track
+    ctx.save();
+    ctx.setLineDash([12, 14]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, size * 0.425, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(217, 119, 6, 0.28)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+
+    // 4. Soft diffused glow nodes at all 5 orbital coordinates
     for (let i = 0; i < PEDESTAL_COUNT; i++) {
-      const rad = i * STEP_ANGLE + Math.PI / 2; // matches (sin(theta), cos(theta)) mapping on top face
+      const rad = i * STEP_ANGLE + Math.PI / 2;
+      const px = cx + Math.cos(rad) * (size * 0.375);
+      const py = cy + Math.sin(rad) * (size * 0.375);
+      const nodeGlow = ctx.createRadialGradient(px, py, 2, px, py, 56);
+      nodeGlow.addColorStop(0, "rgba(255, 255, 255, 0.65)");
+      nodeGlow.addColorStop(0.35, "rgba(245, 158, 11, 0.28)");
+      nodeGlow.addColorStop(1, "rgba(245, 158, 11, 0)");
+      ctx.fillStyle = nodeGlow;
       ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(rad) * 150, cy + Math.sin(rad) * 150);
-      ctx.lineTo(cx + Math.cos(rad) * 345, cy + Math.sin(rad) * 345);
-      ctx.strokeStyle = "rgba(217, 119, 6, 0.28)";
-      ctx.lineWidth = 2;
-      ctx.stroke();
+      ctx.arc(px, py, 56, 0, Math.PI * 2);
+      ctx.fill();
     }
   }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
+  tex.anisotropy = 4;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
   tex.needsUpdate = true;
@@ -105,18 +169,16 @@ function createPrismaticSpotlightTexture(): THREE.CanvasTexture {
     const cy = size / 2;
     ctx.clearRect(0, 0, size, size);
 
-    // Prismatic sweep gradient across the spotlight halo (#38BDF8 -> #A855F7 -> #F59E0B)
     const sweep = ctx.createLinearGradient(0, 0, size, size);
     sweep.addColorStop(0, "#38BDF8");
     sweep.addColorStop(0.5, "#A855F7");
     sweep.addColorStop(1, "#F59E0B");
 
-    // Soft outer glow halo
-    const halo = ctx.createRadialGradient(cx, cy, 115, cx, cy, 246);
-    halo.addColorStop(0, "rgba(255, 255, 255, 0)");
-    halo.addColorStop(0.35, "rgba(255, 255, 255, 0.45)");
-    halo.addColorStop(0.55, "rgba(255, 255, 255, 0.85)");
-    halo.addColorStop(0.76, "rgba(255, 255, 255, 0.25)");
+    const halo = ctx.createRadialGradient(cx, cy, 40, cx, cy, 246);
+    halo.addColorStop(0, "rgba(255, 255, 255, 0.08)");
+    halo.addColorStop(0.45, "rgba(255, 255, 255, 0.52)");
+    halo.addColorStop(0.68, "rgba(255, 255, 255, 0.85)");
+    halo.addColorStop(0.85, "rgba(255, 255, 255, 0.25)");
     halo.addColorStop(1, "rgba(255, 255, 255, 0)");
 
     ctx.fillStyle = halo;
@@ -136,7 +198,7 @@ function createPrismaticSpotlightTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-function createDiskPadShadowTexture(): THREE.CanvasTexture {
+function createSoftAuraShadowTexture(): THREE.CanvasTexture {
   const size = 256;
   const canvas = document.createElement("canvas");
   canvas.width = size;
@@ -145,10 +207,10 @@ function createDiskPadShadowTexture(): THREE.CanvasTexture {
   if (ctx) {
     const cx = size / 2;
     const cy = size / 2;
-    const grad = ctx.createRadialGradient(cx, cy, 12, cx, cy, 122);
-    grad.addColorStop(0, "rgba(17, 19, 24, 0.36)");
-    grad.addColorStop(0.55, "rgba(17, 19, 24, 0.14)");
-    grad.addColorStop(1, "rgba(17, 19, 24, 0)");
+    const grad = ctx.createRadialGradient(cx, cy, 10, cx, cy, 122);
+    grad.addColorStop(0, "rgba(168, 85, 247, 0.16)");
+    grad.addColorStop(0.45, "rgba(56, 189, 248, 0.10)");
+    grad.addColorStop(1, "rgba(255, 255, 255, 0)");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, size, size);
   }
@@ -165,6 +227,8 @@ export interface ShowroomTurntableProps {
   pointerXRef: MutableRefObject<number>;
   pointerYRef: MutableRefObject<number>;
   nfcWaveStrengthRef: MutableRefObject<number>;
+  turntableRotYOutRef: MutableRefObject<number>;
+  nfcPedestalVisibleRef: MutableRefObject<boolean>;
   isMobile: boolean;
 }
 
@@ -174,12 +238,15 @@ export function ShowroomTurntable({
   pointerXRef,
   pointerYRef,
   nfcWaveStrengthRef,
+  turntableRotYOutRef,
+  nfcPedestalVisibleRef,
   isMobile,
 }: ShowroomTurntableProps) {
   const turntableGroupRef = useRef<THREE.Group>(null);
   const spotlightRingRef = useRef<THREE.Mesh>(null);
   const spotlightMatRef = useRef<THREE.MeshBasicMaterial>(null);
-  const diskTopMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  const orbitalDiskMatRef = useRef<THREE.MeshBasicMaterial>(null);
+  const orbitalHaloMatRef = useRef<THREE.MeshBasicMaterial>(null);
   const stageShadowMatRef = useRef<THREE.MeshBasicMaterial>(null);
   const pedestalRefs = useRef<(THREE.Group | null)[]>([
     null,
@@ -192,65 +259,52 @@ export function ShowroomTurntable({
   const currentRotYRef = useRef(0);
 
   const radius = isMobile ? 2.6 : 3.4;
-  const diskRadius = radius + 0.62;
-  const diskY = -0.98;
+  const diskRadius = radius + 0.9;
+  const diskY = -0.96;
 
   const geometries = useMemo(() => {
-    const diskBodyGeo = new THREE.CylinderGeometry(
-      diskRadius,
-      diskRadius * 1.02,
-      0.085,
-      72,
+    const orbitalAuraPlaneGeo = new THREE.PlaneGeometry(
+      diskRadius * 2.18,
+      diskRadius * 2.18,
     );
-    const diskTopGeo = new THREE.CircleGeometry(diskRadius - 0.03, 72);
-    diskTopGeo.rotateX(-Math.PI / 2);
+    orbitalAuraPlaneGeo.rotateX(-Math.PI / 2);
 
-    const diskRimGeo = new THREE.TorusGeometry(diskRadius, 0.022, 14, 96);
-    diskRimGeo.rotateX(-Math.PI / 2);
-
-    const frostedRingGeo = new THREE.RingGeometry(
-      diskRadius - 0.56,
-      diskRadius - 0.06,
-      72,
+    const outerGlassRingGeo = new THREE.RingGeometry(
+      radius - 0.16,
+      radius + 0.18,
+      96,
     );
-    frostedRingGeo.rotateX(-Math.PI / 2);
+    outerGlassRingGeo.rotateX(-Math.PI / 2);
 
-    const spotlightGeo = new THREE.PlaneGeometry(2.45, 2.45);
+    const spotlightGeo = new THREE.PlaneGeometry(2.75, 2.75);
     spotlightGeo.rotateX(-Math.PI / 2);
 
-    const spotlightInnerRimGeo = new THREE.RingGeometry(0.68, 0.72, 56);
-    spotlightInnerRimGeo.rotateX(-Math.PI / 2);
-
-    const padRingGeo = new THREE.RingGeometry(0.48, 0.52, 48);
-    padRingGeo.rotateX(-Math.PI / 2);
-
-    const shadowPlaneGeo = new THREE.PlaneGeometry(diskRadius * 2.35, diskRadius * 2.35);
+    const shadowPlaneGeo = new THREE.PlaneGeometry(
+      diskRadius * 2.5,
+      diskRadius * 2.5,
+    );
     shadowPlaneGeo.rotateX(-Math.PI / 2);
 
     return {
-      diskBodyGeo,
-      diskTopGeo,
-      diskRimGeo,
-      frostedRingGeo,
+      orbitalAuraPlaneGeo,
+      outerGlassRingGeo,
       spotlightGeo,
-      spotlightInnerRimGeo,
-      padRingGeo,
       shadowPlaneGeo,
     };
-  }, [diskRadius]);
+  }, [diskRadius, radius]);
 
   useEffect(() => {
-    const ticksTex = createTurntableTicksTexture();
+    const auraTex = createBlurredOrbitalRingTexture();
     const prismTex = createPrismaticSpotlightTexture();
-    const shadowTex = createDiskPadShadowTexture();
+    const shadowTex = createSoftAuraShadowTexture();
 
-    const diskTopMat = diskTopMatRef.current;
+    const diskMat = orbitalDiskMatRef.current;
     const spotlightMat = spotlightMatRef.current;
     const shadowMat = stageShadowMatRef.current;
 
-    if (diskTopMat) {
-      diskTopMat.map = ticksTex;
-      diskTopMat.needsUpdate = true;
+    if (diskMat) {
+      diskMat.map = auraTex;
+      diskMat.needsUpdate = true;
     }
     if (spotlightMat) {
       spotlightMat.map = prismTex;
@@ -262,10 +316,10 @@ export function ShowroomTurntable({
     }
 
     return () => {
-      if (diskTopMat) diskTopMat.map = null;
+      if (diskMat) diskMat.map = null;
       if (spotlightMat) spotlightMat.map = null;
       if (shadowMat) shadowMat.map = null;
-      ticksTex.dispose();
+      auraTex.dispose();
       prismTex.dispose();
       shadowTex.dispose();
     };
@@ -275,13 +329,9 @@ export function ShowroomTurntable({
     return () => {
       disposeThreeResources({
         geometries: [
-          geometries.diskBodyGeo,
-          geometries.diskTopGeo,
-          geometries.diskRimGeo,
-          geometries.frostedRingGeo,
+          geometries.orbitalAuraPlaneGeo,
+          geometries.outerGlassRingGeo,
           geometries.spotlightGeo,
-          geometries.spotlightInnerRimGeo,
-          geometries.padRingGeo,
           geometries.shadowPlaneGeo,
         ],
       });
@@ -298,7 +348,6 @@ export function ShowroomTurntable({
     const floatIndex = THREE.MathUtils.clamp(chapterFloatRef.current, 0, 4);
     const targetRotY = -floatIndex * STEP_ANGLE;
 
-    // Smoothly damp turntable rotation (right-to-left sweep as floatIndex grows)
     currentRotYRef.current = THREE.MathUtils.damp(
       currentRotYRef.current,
       targetRotY,
@@ -306,6 +355,7 @@ export function ShowroomTurntable({
       dt,
     );
     turntable.rotation.y = currentRotYRef.current;
+    turntableRotYOutRef.current = currentRotYRef.current;
 
     const pointerX = pointerXRef.current;
     const pointerY = pointerYRef.current;
@@ -316,45 +366,25 @@ export function ShowroomTurntable({
       const group = pedestalRefs.current[i];
       if (!group) continue;
 
-      const theta = i * STEP_ANGLE;
-      const worldAngle = theta + currentRotYRef.current;
-      // Wrapped signed distance from front-center (0 rad)
-      const delta = Math.atan2(Math.sin(worldAngle), Math.cos(worldAngle));
-      const rawFocus = THREE.MathUtils.clamp(1 - Math.abs(delta) / STEP_ANGLE, 0, 1);
-      const focus = rawFocus * rawFocus * (3 - 2 * rawFocus);
-
-      if (i === 1) {
-        nfcFocus = focus;
-      }
-
-      // Adjacent left/right stay ~0.68; back-half shrinks slightly to ~0.52; active zooms to ~1.16
-      const frontness = Math.cos(worldAngle);
-      const sideScale = THREE.MathUtils.lerp(0.52, 0.7, THREE.MathUtils.clamp((frontness + 1) * 0.5, 0, 1));
-      const zoomScale = THREE.MathUtils.lerp(sideScale, 1.16, focus);
-      const finalScale = PEDESTAL_BASE_SCALES[i] * zoomScale;
-      group.scale.setScalar(finalScale);
-
-      // Pop forward slightly along radial outward direction when centered in spotlight
-      const radialR = radius + 0.32 * focus;
-      const floatY = Math.sin(t * 1.15 + i * 0.9) * (0.012 + 0.025 * focus);
-      const liftY = THREE.MathUtils.lerp(-0.02, 0.16, focus) + floatY;
-      group.position.set(
-        radialR * Math.sin(theta),
-        liftY,
-        radialR * Math.cos(theta),
+      const pose = computePedestalLocalPose(
+        i,
+        radius,
+        currentRotYRef.current,
+        t,
+        pointerX,
+        pointerY,
       );
 
-      // Counteract turntable spin (-currentRotYRef) so every pedestal faces the camera (+Z),
-      // with subtle inward showroom angle for side pedestals + pointer parallax on active pedestal
-      const idleYaw = Math.sin(t * 0.45 + i * 1.1) * 0.07 * focus;
-      const sideTurn = -delta * 0.14 * (1 - focus);
-      group.rotation.y =
-        -currentRotYRef.current + sideTurn + pointerX * 0.28 * focus + idleYaw;
-      group.rotation.x = 0.03 - pointerY * 0.14 * focus;
-      group.rotation.z = pointerX * -0.03 * focus;
+      if (i === 1) {
+        nfcFocus = pose.focus;
+        group.visible = nfcPedestalVisibleRef.current;
+      }
+
+      group.scale.setScalar(pose.scale);
+      group.position.copy(pose.position);
+      group.rotation.copy(pose.euler);
     }
 
-    // Drive NFC prismatic tap waves only when NFC Smart Cards is in front spotlight
     nfcWaveStrengthRef.current = THREE.MathUtils.damp(
       nfcWaveStrengthRef.current,
       nfcFocus * showcaseWeight,
@@ -362,32 +392,41 @@ export function ShowroomTurntable({
       dt,
     );
 
-    // Subtle breathing pulse on fixed front-center prismatic spotlight ring
+    if (orbitalDiskMatRef.current) {
+      orbitalDiskMatRef.current.opacity = 0.85 * showcaseWeight;
+    }
+    if (orbitalHaloMatRef.current) {
+      orbitalHaloMatRef.current.opacity = 0.24 * showcaseWeight;
+    }
+    if (stageShadowMatRef.current) {
+      stageShadowMatRef.current.opacity = 0.55 * showcaseWeight;
+    }
+
     if (spotlightRingRef.current && spotlightMatRef.current) {
-      const pulse = 1 + Math.sin(t * 1.8) * 0.025;
+      const pulse = 1 + Math.sin(t * 1.8) * 0.03;
       spotlightRingRef.current.scale.set(pulse, 1, pulse);
-      spotlightRingRef.current.rotation.y = t * 0.18;
+      spotlightRingRef.current.rotation.y = t * 0.16;
       spotlightMatRef.current.opacity = 0.72 * showcaseWeight;
     }
   });
 
   return (
     <group position={[0, 0, -radius]}>
-      {/* Soft Grounded Showroom Floor Shadow */}
+      {/* Soft Ethereal Diffused Ambient Pool */}
       <mesh
         geometry={geometries.shadowPlaneGeo}
-        position={[0, diskY - 0.06, 0]}
+        position={[0, diskY - 0.05, 0]}
       >
         <meshBasicMaterial
           ref={stageShadowMatRef}
           transparent
-          opacity={0.75}
+          opacity={0.55}
           depthWrite={false}
         />
       </mesh>
 
-      {/* Fixed Front-Center Prismatic Spotlight Ring (Marks Active Zone) */}
-      <group position={[0, diskY + 0.056, radius + 0.32]}>
+      {/* Fixed Front-Center Blurred Prismatic Spotlight Halo */}
+      <group position={[0, diskY + 0.03, radius + 0.42]}>
         <mesh ref={spotlightRingRef} geometry={geometries.spotlightGeo}>
           <meshBasicMaterial
             ref={spotlightMatRef}
@@ -396,88 +435,32 @@ export function ShowroomTurntable({
             depthWrite={false}
           />
         </mesh>
-        <mesh geometry={geometries.spotlightInnerRimGeo} position={[0, 0.002, 0]}>
-          <meshStandardMaterial
-            color="#D97706"
-            emissive="#F59E0B"
-            emissiveIntensity={0.45}
-            metalness={0.9}
-            roughness={0.22}
-          />
-        </mesh>
       </group>
 
-      {/* Spinning Circular Showroom Turntable Disk + 5 Pedestals */}
+      {/* Translucent Blurred Circular Orbital Field + 5 Floating Pedestals */}
       <group ref={turntableGroupRef}>
-        {/* Brushed Graphite Disk Chassis */}
-        <mesh geometry={geometries.diskBodyGeo} position={[0, diskY, 0]}>
-          <meshStandardMaterial
-            color="#111318"
-            metalness={0.82}
-            roughness={0.32}
-            envMapIntensity={1.2}
-          />
-        </mesh>
-
-        {/* Radial Degree Tick Markings Top Surface */}
-        <mesh geometry={geometries.diskTopGeo} position={[0, diskY + 0.044, 0]}>
-          <meshStandardMaterial
-            ref={diskTopMatRef}
-            color="#FFFFFF"
-            metalness={0.55}
-            roughness={0.36}
-            envMapIntensity={1.0}
-          />
-        </mesh>
-
-        {/* Subtle Frosted Glass Outer Track Ring */}
-        <mesh
-          geometry={geometries.frostedRingGeo}
-          position={[0, diskY + 0.047, 0]}
-        >
-          <meshPhysicalMaterial
-            color="#F7F7F5"
-            roughness={0.18}
-            metalness={0.08}
-            clearcoat={0.7}
+        {/* Primary Ethereal Blurred Prismatic Orbit Texture (zero solid rim or opaque platter) */}
+        <mesh geometry={geometries.orbitalAuraPlaneGeo} position={[0, diskY + 0.01, 0]}>
+          <meshBasicMaterial
+            ref={orbitalDiskMatRef}
             transparent
-            opacity={0.14}
+            opacity={0.85}
+            depthWrite={false}
           />
         </mesh>
 
-        {/* Chamfered Brushed Gold Outer Rim */}
-        <mesh geometry={geometries.diskRimGeo} position={[0, diskY + 0.028, 0]}>
-          <meshStandardMaterial
-            color="#D97706"
-            metalness={0.92}
-            roughness={0.22}
-            envMapIntensity={1.35}
+        {/* Faint Frosted Translucent Vapor Track */}
+        <mesh geometry={geometries.outerGlassRingGeo} position={[0, diskY + 0.015, 0]}>
+          <meshBasicMaterial
+            ref={orbitalHaloMatRef}
+            color="#FFFFFF"
+            transparent
+            opacity={0.24}
+            depthWrite={false}
           />
         </mesh>
 
-        {/* 5 Station Mounting Pads Around the Ring */}
-        {PEDESTAL_BASE_SCALES.map((_, idx) => {
-          const theta = idx * STEP_ANGLE;
-          return (
-            <mesh
-              key={`pad-${idx}`}
-              geometry={geometries.padRingGeo}
-              position={[
-                radius * Math.sin(theta),
-                diskY + 0.048,
-                radius * Math.cos(theta),
-              ]}
-            >
-              <meshStandardMaterial
-                color="#D97706"
-                metalness={0.88}
-                roughness={0.25}
-              />
-            </mesh>
-          );
-        })}
-
-        {/* 5 Dedicated Service Pedestals */}
+        {/* 5 Floating Mid-Air Service Pedestals */}
         <group
           ref={(el) => {
             pedestalRefs.current[0] = el;

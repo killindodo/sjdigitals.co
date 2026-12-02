@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { deliverLeadInquiry } from "@/lib/leadDelivery";
 import { calculateQuotation } from "@/lib/quotation";
 import { extractClientIp, inquiryRateLimiter } from "@/lib/rateLimit";
+import { insertLead } from "@/lib/studioDb";
 import {
   isHoneypotTriggered,
   normalizeTierSelections,
@@ -29,6 +30,19 @@ function buildRateLimitHeaders(
   return headers;
 }
 
+export async function GET(): Promise<Response> {
+  return NextResponse.json(
+    { ok: false, error: "Method Not Allowed. Submit inquiries via POST." },
+    {
+      status: 405,
+      headers: {
+        Allow: "POST",
+        "Cache-Control": "no-store",
+      },
+    }
+  );
+}
+
 export async function POST(request: Request): Promise<Response> {
   const clientIp = extractClientIp(request.headers);
   const rateLimit = inquiryRateLimiter.check(clientIp);
@@ -52,6 +66,18 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const baseHeaders = buildRateLimitHeaders(rateLimit.remaining, rateLimit.resetAtMs);
+
+  const contentType = request.headers.get("content-type");
+  if (
+    contentType &&
+    !contentType.toLowerCase().includes("application/json") &&
+    !contentType.toLowerCase().includes("+json")
+  ) {
+    return NextResponse.json(
+      { ok: false, error: "Content-Type must be application/json." },
+      { status: 415, headers: baseHeaders }
+    );
+  }
 
   const contentLengthHeader = request.headers.get("content-length");
   if (contentLengthHeader) {
@@ -132,6 +158,18 @@ export async function POST(request: Request): Promise<Response> {
       { status: 502, headers: baseHeaders }
     );
   }
+
+  insertLead({
+    id: delivery.id,
+    name: validation.data.name,
+    phone: validation.data.phone,
+    email: validation.data.email,
+    businessName: validation.data.businessName,
+    stationIds: validation.data.selectedStationIds,
+    estimateLabel: quotation.formattedTotalRange,
+    message: validation.data.message,
+    source: "inquiry_modal",
+  });
 
   return NextResponse.json(
     {

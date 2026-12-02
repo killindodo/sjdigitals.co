@@ -26,6 +26,7 @@ export function ScrollShowcase() {
     scrollStateRef,
     reducedMotion,
     scrollToTarget,
+    openServiceInfo,
     requestServicePreselect,
   } = useStudioRuntime();
 
@@ -121,12 +122,12 @@ export function ScrollShowcase() {
 
         pinnedTriggerRef.current = pinnedTrigger;
 
-        // 3. Post-pin exit: smoothly fade showcaseWeight -> 0 and ramp postShowcaseWeight -> 1
+        // 3. Post-pin exit: smoothly fade showcaseWeight -> 0 before #studio-map reaches top
         ScrollTrigger.create({
           id: "showcase-exit",
           trigger: rootEl,
           start: "bottom bottom",
-          end: "bottom top",
+          end: "bottom 70%",
           scrub: true,
           onUpdate: (self) => {
             const p = Math.max(0, Math.min(1, self.progress));
@@ -195,6 +196,17 @@ export function ScrollShowcase() {
     [reducedMotion, scrollToTarget],
   );
 
+  const handleExploreService = useCallback(
+    (familyId: ProductFamilyId) => {
+      trackStudioEvent("portfolio_item_view", {
+        service_category: familyId,
+        cta_location: "showroom_explore_samples",
+      });
+      openServiceInfo(familyId);
+    },
+    [openServiceInfo],
+  );
+
   const handleAddToEstimate = useCallback(
     (familyId: ProductFamilyId) => {
       requestServicePreselect(familyId);
@@ -234,6 +246,7 @@ export function ScrollShowcase() {
             activeIndex={activeChapterIndex}
             reducedMotion={true}
             onSelectChapter={handleSelectChapter}
+            onExploreService={handleExploreService}
             onAddToEstimate={handleAddToEstimate}
           />
         </div>
@@ -260,6 +273,7 @@ export function ScrollShowcase() {
             activeIndex={activeChapterIndex}
             reducedMotion={false}
             onSelectChapter={handleSelectChapter}
+            onExploreService={handleExploreService}
             onAddToEstimate={handleAddToEstimate}
           />
         </div>

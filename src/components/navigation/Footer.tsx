@@ -7,19 +7,26 @@ import {
   ArrowUpRight,
   Clock,
   Code2,
+  Eye,
+  Lock,
   Mail,
   MapPin,
   MessageCircle,
   Phone,
+  PhoneCall,
 } from "lucide-react";
 import { BRAND_CONFIG } from "@/data/brand";
 import { trackStudioEvent } from "@/lib/analytics";
 import { useStudioRuntime } from "@/components/motion/StudioRuntimeProvider";
+import { openCookiePreferences } from "@/components/legal/CookieConsent";
+import { openFollowUpPopup } from "@/components/contact/FollowUpPopup";
+import { useStudioSite } from "@/components/studio/StudioSiteContext";
 
 const COPYRIGHT_YEAR = 2026;
 
 export function Footer() {
   const { scrollToTarget } = useStudioRuntime();
+  const { totalViews } = useStudioSite();
 
   const handleJump = (event: MouseEvent<HTMLAnchorElement>, target: string) => {
     event.preventDefault();
@@ -27,7 +34,7 @@ export function Footer() {
   };
 
   return (
-    <footer className="relative z-20 border-t border-graphite/10 bg-pearl/95 backdrop-blur-md pointer-events-auto">
+    <footer className="relative z-20 border-t border-graphite/10 bg-white/45 backdrop-blur-xl pointer-events-auto">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10 py-12 md:py-16">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
           <div className="md:col-span-5 space-y-4">
@@ -169,17 +176,61 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-10 flex flex-col gap-3 border-t border-graphite/10 pt-6 text-xs text-slate-text sm:flex-row sm:items-center sm:justify-between">
-          <p>
-            &copy; {COPYRIGHT_YEAR} {BRAND_CONFIG.brandName}. Operated by{" "}
-            {BRAND_CONFIG.legalEntity}.
-          </p>
-          <div className="flex items-center gap-5">
-            <Link href="/privacy-policy" className="hover:text-graphite transition-colors">
+        <div className="mt-10 flex flex-col gap-4 border-t border-graphite/10 pt-6 text-xs text-slate-text sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-3">
+            <p>
+              &copy; {COPYRIGHT_YEAR} {BRAND_CONFIG.brandName}. Operated by{" "}
+              {BRAND_CONFIG.legalEntity}.
+            </p>
+            {typeof totalViews === "number" ? (
+              <span
+                aria-label={`${totalViews.toLocaleString("en-IN")} website views`}
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/65 bg-white/55 px-3 py-1 font-mono tabular-nums text-[11px] font-semibold text-graphite shadow-2xs backdrop-blur-md"
+              >
+                <span
+                  className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-600"
+                  aria-hidden="true"
+                />
+                <Eye className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
+                <span>{totalViews.toLocaleString("en-IN")} Views</span>
+              </span>
+            ) : null}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-4">
+            <button
+              type="button"
+              onClick={openFollowUpPopup}
+              className="inline-flex min-h-[36px] items-center gap-1.5 font-medium text-graphite hover:text-solar transition-colors cursor-pointer"
+            >
+              <PhoneCall className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
+              <span>Request Callback</span>
+            </button>
+            <button
+              type="button"
+              onClick={openCookiePreferences}
+              className="inline-flex min-h-[36px] items-center hover:text-graphite transition-colors cursor-pointer"
+            >
+              Cookie Preferences
+            </button>
+            <Link
+              href="/privacy-policy"
+              className="inline-flex min-h-[36px] items-center hover:text-graphite transition-colors"
+            >
               Privacy Policy
             </Link>
-            <Link href="/terms" className="hover:text-graphite transition-colors">
+            <Link
+              href="/terms"
+              className="inline-flex min-h-[36px] items-center hover:text-graphite transition-colors"
+            >
               Terms of Service
+            </Link>
+            <Link
+              href="/admin"
+              className="inline-flex min-h-[36px] items-center gap-1 hover:text-graphite transition-colors"
+            >
+              <Lock className="h-3 w-3 text-slate-text" aria-hidden="true" />
+              <span>Owner Admin</span>
             </Link>
           </div>
         </div>

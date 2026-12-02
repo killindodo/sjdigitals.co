@@ -76,6 +76,19 @@ function normalizeIpCandidate(rawCandidate: string): string | null {
  * Safely extracts the client IP from proxy headers (`x-forwarded-for`, `x-real-ip`), falling back to `'unknown'`.
  */
 export function extractClientIp(headers: HeaderSource): string {
+  for (const singleIpHeader of ["cf-connecting-ip", "x-vercel-forwarded-for"] as const) {
+    const rawValue = readHeader(headers, singleIpHeader);
+    if (rawValue) {
+      const firstToken = rawValue.split(",")[0];
+      if (firstToken) {
+        const normalized = normalizeIpCandidate(firstToken);
+        if (normalized) {
+          return normalized;
+        }
+      }
+    }
+  }
+
   const forwardedFor = readHeader(headers, "x-forwarded-for");
   if (forwardedFor) {
     const firstToken = forwardedFor.split(",")[0];

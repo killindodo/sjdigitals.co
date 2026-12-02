@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { PRODUCT_FAMILIES } from "@/data/services";
 import type { PricingTier, ProductFamilyId } from "@/data/services";
@@ -8,7 +8,9 @@ import { BUNDLE_RULES, getAddonById } from "@/data/pricing";
 import { buildWhatsAppInquiryUrl, calculateQuotation } from "@/lib/quotation";
 import { trackStudioEvent } from "@/lib/analytics";
 import { useStudioRuntime } from "@/components/motion/StudioRuntimeProvider";
+import { ScrollReveal } from "@/components/motion/ScrollReveal";
 import { StudioFloorMap } from "@/components/configurator/StudioFloorMap";
+import { StarterBundlesBar } from "@/components/configurator/StarterBundlesBar";
 import {
   EstimateDock,
   resolveAnonymousQuoteBand,
@@ -44,7 +46,24 @@ function pickActiveTierSelections(
 }
 
 export function StudioConfiguratorSection() {
-  const { scrollToTarget, subscribeServicePreselect } = useStudioRuntime();
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const { scrollToTarget, subscribeServicePreselect, setGpuPaused } = useStudioRuntime();
+
+  useEffect(() => {
+    const target = sectionRef.current;
+    if (!target || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        setGpuPaused("studio-configurator", Boolean(entries[0]?.isIntersecting));
+      },
+      { threshold: 0.04 },
+    );
+    observer.observe(target);
+    return () => {
+      observer.disconnect();
+      setGpuPaused("studio-configurator", false);
+    };
+  }, [setGpuPaused]);
 
   const [selectedStationIds, setSelectedStationIds] = useState<ProductFamilyId[]>([]);
   const [selectedTierByFamily, setSelectedTierByFamily] = useState<
@@ -56,11 +75,14 @@ export function StudioConfiguratorSection() {
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   useEffect(() => {
-    return subscribeServicePreselect((familyId) => {
+    return subscribeServicePreselect(({ familyId, tierId }) => {
       setInspectedStationId(familyId);
       setSelectedStationIds((prev) =>
         prev.includes(familyId) ? prev : sortStationIdsCanonically([...prev, familyId]),
       );
+      if (tierId) {
+        setSelectedTierByFamily((prev) => ({ ...prev, [familyId]: tierId }));
+      }
     });
   }, [subscribeServicePreselect]);
 
@@ -250,6 +272,28 @@ export function StudioConfiguratorSection() {
     setSelectedAddonIds([]);
   }, []);
 
+  const handleApplyPreset = useCallback(
+    (stationIds: readonly ProductFamilyId[]) => {
+      const nextIds = sortStationIdsCanonically(stationIds);
+      setSelectedStationIds(nextIds);
+      if (nextIds[0]) {
+        setInspectedStationId(nextIds[0]);
+      }
+      const nextQuote = calculateQuotation({
+        stationIds: nextIds,
+        tierSelections: pickActiveTierSelections(nextIds, selectedTierByFamily),
+        addonIds: selectedAddonIds,
+      });
+      trackStudioEvent("studio_station_select", {
+        station_id: nextIds[0],
+        station_count: nextIds.length,
+        quote_band: resolveAnonymousQuoteBand(nextQuote),
+        cta_location: "starter_combo_preset",
+      });
+    },
+    [selectedAddonIds, selectedTierByFamily],
+  );
+
   const handleOpenInquiryModal = useCallback(() => {
     setIsModalOpen(true);
   }, []);
@@ -263,12 +307,13 @@ export function StudioConfiguratorSection() {
   return (
     <section
       id="studio-map"
+      ref={sectionRef}
       aria-labelledby="studio-map-heading"
-      className="relative z-20 scroll-mt-20 border-t border-graphite/10 bg-pearl py-16 md:py-24 pointer-events-auto"
+      className="relative z-20 scroll-mt-20 border-t border-graphite/10 py-16 md:py-24 pointer-events-auto"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10">
-        {/* Section Header */}
-        <div className="mb-8 md:mb-10 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        {/* Section Header with Scroll Reveal */}
+        <ScrollReveal className="mb-8 md:mb-10 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div className="max-w-2xl">
             <h2
               id="studio-map-heading"
@@ -282,7 +327,7 @@ export function StudioConfiguratorSection() {
           </div>
 
           {entryBundleRule ? (
-            <div className="inline-flex items-center gap-2 self-start rounded-full border border-graphite/12 bg-white px-4 py-2 text-xs sm:text-sm font-medium text-graphite shadow-2xs md:self-auto">
+            <div className="glass-surface inline-flex items-center gap-2 self-start rounded-full px-4 py-2 text-xs sm:text-sm font-medium text-graphite shadow-2xs md:self-auto">
               <Sparkles className="h-4 w-4 shrink-0 text-solar" aria-hidden="true" />
               <span>
                 Pick {entryBundleRule.minStations}+ services to save{" "}
@@ -290,10 +335,13 @@ export function StudioConfiguratorSection() {
               </span>
             </div>
           ) : null}
-        </div>
+        </ScrollReveal>
+
+        {/* 1-Click Starter Combos & Dynamic Promo Offer Strip */}
+        <StarterBundlesBar onApplyPreset={handleApplyPreset} />
 
         {/* Interactive Service Board + Side Estimate Column (zero overlap) */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start lg:gap-7">
+        <ScrollReveal delay={0.08} className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start lg:gap-7">
           <div className="lg:col-span-8 min-w-0">
             <StudioFloorMap
               selectedStationIds={selectedStationIds}
@@ -319,7 +367,7 @@ export function StudioConfiguratorSection() {
               onOpenInquiryModal={handleOpenInquiryModal}
             />
           </div>
-        </div>
+        </ScrollReveal>
       </div>
 
       {/* Accessible Inquiry Modal with Lenis Scroll-Lock */}

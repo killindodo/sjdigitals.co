@@ -40,3 +40,12 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local runtime SQLite database & WAL files
+/data/
+*.db
+*.db-shm
+*.db-wal
+
+# local AI agent workspace specs
+/.agents/

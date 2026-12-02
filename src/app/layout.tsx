@@ -3,6 +3,7 @@ import { JetBrains_Mono, Plus_Jakarta_Sans, Unbounded } from "next/font/google";
 import Script from "next/script";
 import { BRAND_CONFIG } from "@/data/brand";
 import { PRODUCT_FAMILIES } from "@/data/services";
+import { CookieConsent } from "@/components/legal/CookieConsent";
 import "./globals.css";
 
 const unbounded = Unbounded({
@@ -195,6 +196,7 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: SERIALIZED_JSON_LD }}
         />
         {children}
+        <CookieConsent />
         {gaMeasurementId ? (
           <>
             <Script
@@ -205,6 +207,12 @@ export default function RootLayout({
               {`window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
 window.gtag = window.gtag || gtag;
+gtag('consent', 'default', {
+  analytics_storage: 'denied',
+  ad_storage: 'denied',
+  ad_user_data: 'denied',
+  ad_personalization: 'denied'
+});
 gtag('js', new Date());
 gtag('config', '${gaMeasurementId}', {
   anonymize_ip: true,

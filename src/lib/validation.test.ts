@@ -337,5 +337,20 @@ describe("Lead delivery adapter", () => {
 
     assert.equal(unsafeResult.ok, false);
     assert.equal(unsafeResult.mode, "webhook");
+
+    const ssrfResult = await deliverLeadInquiry(
+      { inquiry: sampleInquiry },
+      {
+        env: {
+          NODE_ENV: "production",
+          INQUIRY_WEBHOOK_URL: "https://169.254.169.254/latest/meta-data",
+        },
+        fetchFn: webhookOkFetch,
+        logger: { info: () => {}, warn: () => {}, error: () => {} },
+      }
+    );
+
+    assert.equal(ssrfResult.ok, false);
+    assert.equal(ssrfResult.mode, "webhook");
   });
 });

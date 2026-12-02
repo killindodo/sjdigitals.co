@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BRAND_CONFIG } from "@/data/brand";
+import { CookiePreferencesButton } from "@/components/legal/CookieConsent";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
@@ -14,8 +15,8 @@ const LAST_UPDATED_LABEL = "December 2, 2026";
 
 export default function PrivacyPolicyPage() {
   return (
-    <div className="min-h-screen bg-pearl text-graphite flex flex-col">
-      <header className="border-b border-graphite/10 bg-white/70 backdrop-blur-md">
+    <div className="min-h-screen bg-apple-discover text-graphite flex flex-col">
+      <header className="border-b border-graphite/10 bg-white/55 backdrop-blur-xl">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-6 py-4">
           <Link
             href="/"
@@ -84,16 +85,25 @@ export default function PrivacyPolicyPage() {
 
             <section>
               <h2 className="font-sans text-xl font-semibold text-graphite mb-2.5">
-                2. PII-Free Analytics &amp; Measurement
+                2. Cookies, Consent Controls &amp; PII-Free Analytics
               </h2>
+              <p className="mb-3">
+                When you first visit Suryajyoti Digitals, analytics storage remains disabled until
+                you choose <strong>Accept Analytics</strong> in our privacy banner. Choosing{" "}
+                <strong>Essential Only</strong> stores only your preference locally in your browser
+                (<span className="font-mono text-xs">sj_cookie_consent_v1</span>) so we do not
+                re-prompt you unnecessarily, and keeps Google Analytics cookies turned off.
+              </p>
               <p>
-                We use Google Analytics 4 ({BRAND_CONFIG.ga4MeasurementId}) with IP anonymization
-                enabled and Google advertising signals disabled to understand overall studio usage.
-                Our analytics layer enforces a strict parameter allowlist covering anonymous studio
-                events only (such as station selection, tier selection, add-on toggles, and CTA
-                placement). Personal identifiers—including client names, phone numbers, email
-                addresses, custom inquiry messages, and raw WhatsApp URLs—are stripped prior to
-                dispatch and are never sent to Google Analytics.
+                When analytics is enabled, we use Google Analytics 4 ({BRAND_CONFIG.ga4MeasurementId})
+                with IP anonymization enabled and Google advertising signals disabled to understand
+                overall studio usage. Our analytics layer enforces a strict parameter allowlist
+                covering anonymous studio events only (such as station selection, tier selection,
+                add-on toggles, and CTA placement). Personal identifiers—including client names,
+                phone numbers, email addresses, custom inquiry messages, and raw WhatsApp URLs—are
+                stripped prior to dispatch and are never sent to Google Analytics. You can update or
+                withdraw your analytics choice at any time via <strong>Cookie Preferences</strong>{" "}
+                in the website footer.
               </p>
             </section>
 
@@ -181,7 +191,8 @@ export default function PrivacyPolicyPage() {
             {BRAND_CONFIG.brandName} is operated by {BRAND_CONFIG.legalEntity} &middot;{" "}
             {BRAND_CONFIG.location.label}
           </p>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
+            <CookiePreferencesButton />
             <Link href="/privacy-policy" className="text-graphite font-medium">
               Privacy Policy
             </Link>

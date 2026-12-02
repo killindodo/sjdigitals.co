@@ -35,17 +35,25 @@ export interface StudioPointerState {
   active: boolean;
 }
 
+export interface ServicePreselectPayload {
+  readonly familyId: ProductFamilyId;
+  readonly tierId?: string;
+}
+
 export interface StudioRuntimeContextValue {
   scrollStateRef: MutableRefObject<StudioScrollState>;
   pointerRef: MutableRefObject<StudioPointerState>;
   isGpuPaused: boolean;
   reducedMotion: boolean;
+  openedServiceInfo: ProductFamilyId | null;
   setGpuPaused: (sourceId: string, paused: boolean) => void;
   setScrollLocked: (locked: boolean) => void;
   scrollToTarget: (target: string | number, options?: { duration?: number }) => void;
-  requestServicePreselect: (familyId: ProductFamilyId) => void;
+  openServiceInfo: (familyId: ProductFamilyId) => void;
+  closeServiceInfo: () => void;
+  requestServicePreselect: (familyId: ProductFamilyId, tierId?: string) => void;
   subscribeServicePreselect: (
-    listener: (familyId: ProductFamilyId) => void,
+    listener: (payload: ServicePreselectPayload) => void,
   ) => () => void;
 }
 
@@ -69,7 +77,10 @@ export function StudioRuntimeProvider({ children }: { children: ReactNode }) {
 
   const [isGpuPaused, setIsGpuPaused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
-  const preselectListenersRef = useRef<Set<(familyId: ProductFamilyId) => void>>(
+  const [openedServiceInfo, setOpenedServiceInfo] = useState<ProductFamilyId | null>(
+    null,
+  );
+  const preselectListenersRef = useRef<Set<(payload: ServicePreselectPayload) => void>>(
     new Set(),
   );
 
@@ -203,14 +214,25 @@ export function StudioRuntimeProvider({ children }: { children: ReactNode }) {
     [reducedMotion],
   );
 
-  const requestServicePreselect = useCallback((familyId: ProductFamilyId) => {
-    for (const listener of preselectListenersRef.current) {
-      listener(familyId);
-    }
+  const openServiceInfo = useCallback((familyId: ProductFamilyId) => {
+    setOpenedServiceInfo(familyId);
   }, []);
 
+  const closeServiceInfo = useCallback(() => {
+    setOpenedServiceInfo(null);
+  }, []);
+
+  const requestServicePreselect = useCallback(
+    (familyId: ProductFamilyId, tierId?: string) => {
+      for (const listener of preselectListenersRef.current) {
+        listener({ familyId, tierId });
+      }
+    },
+    [],
+  );
+
   const subscribeServicePreselect = useCallback(
-    (listener: (familyId: ProductFamilyId) => void) => {
+    (listener: (payload: ServicePreselectPayload) => void) => {
       preselectListenersRef.current.add(listener);
       return () => {
         preselectListenersRef.current.delete(listener);
@@ -242,9 +264,12 @@ export function StudioRuntimeProvider({ children }: { children: ReactNode }) {
         pointerRef,
         isGpuPaused,
         reducedMotion,
+        openedServiceInfo,
         setGpuPaused,
         setScrollLocked,
         scrollToTarget,
+        openServiceInfo,
+        closeServiceInfo,
         requestServicePreselect,
         subscribeServicePreselect,
       }}

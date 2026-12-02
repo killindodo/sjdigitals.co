@@ -57,10 +57,40 @@ function generateInquiryId(): string {
   return `SJD-${token.toUpperCase()}`;
 }
 
+function isPrivateOrLocalHostname(rawHost: string): boolean {
+  const host = rawHost.replace(/^\[|\]$/g, "").toLowerCase();
+  if (
+    host === "localhost" ||
+    host === "::1" ||
+    host === "::" ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal")
+  ) {
+    return true;
+  }
+  if (/^127\./.test(host) || /^10\./.test(host) || /^169\.254\./.test(host) || /^0\./.test(host)) {
+    return true;
+  }
+  if (/^192\.168\./.test(host)) {
+    return true;
+  }
+  const match172 = /^172\.(\d{1,3})\./.exec(host);
+  if (match172) {
+    const secondOctet = Number(match172[1]);
+    if (secondOctet >= 16 && secondOctet <= 31) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function isSafeWebhookUrl(rawUrl: string, isProd: boolean): boolean {
   try {
     const parsed = new URL(rawUrl);
     if (parsed.protocol === "https:") {
+      if (isProd && isPrivateOrLocalHostname(parsed.hostname)) {
+        return false;
+      }
       return true;
     }
     if (!isProd && parsed.protocol === "http:") {
