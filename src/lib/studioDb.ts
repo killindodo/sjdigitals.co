@@ -80,21 +80,35 @@ const DB_CACHE = new Map<string, DatabaseSync>();
 function resolveDbPath(): string {
   const custom = process.env.STUDIO_DB_PATH?.trim();
   if (custom) return custom;
+  if (process.env.VERCEL || process.env.VERCEL_ENV) {
+    return "/tmp/suryajyoti-studio.db";
+  }
   return path.join(process.cwd(), "data", "studio.db");
 }
 
 function getDb(): DatabaseSync {
-  const dbPath = resolveDbPath();
-  const cached = DB_CACHE.get(dbPath);
+  const requestedPath = resolveDbPath();
+  const cached = DB_CACHE.get(requestedPath);
   if (cached) return cached;
 
-  if (dbPath !== ":memory:") {
-    fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+  let effectivePath = requestedPath;
+  let db: DatabaseSync;
+  if (requestedPath !== ":memory:") {
+    try {
+      fs.mkdirSync(path.dirname(requestedPath), { recursive: true });
+      db = new DatabaseSync(requestedPath);
+      db.exec("PRAGMA journal_mode = WAL;");
+    } catch {
+      effectivePath = ":memory:";
+      const memFallback = DB_CACHE.get(effectivePath);
+      if (memFallback) return memFallback;
+      db = new DatabaseSync(effectivePath);
+    }
+  } else {
+    db = new DatabaseSync(effectivePath);
   }
 
-  const db = new DatabaseSync(dbPath);
   db.exec(`
-    PRAGMA journal_mode = WAL;
     PRAGMA busy_timeout = 3000;
 
     CREATE TABLE IF NOT EXISTS site_metrics (
@@ -134,7 +148,10 @@ function getDb(): DatabaseSync {
     `INSERT OR IGNORE INTO site_settings (key, json_value, updated_at) VALUES (?, ?, ?)`,
   ).run("site_config", JSON.stringify(DEFAULT_SITE_CONFIG), now);
 
-  DB_CACHE.set(dbPath, db);
+  DB_CACHE.set(effectivePath, db);
+  if (effectivePath !== requestedPath) {
+    DB_CACHE.set(requestedPath, db);
+  }
   return db;
 }
 
