@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
@@ -34,7 +34,6 @@ function renderPillIcon(icon: SpecPill["icon"]) {
 export function HeroSection() {
   const heroRef = useRef<HTMLElement | null>(null);
   const { scrollStateRef, reducedMotion, scrollToTarget } = useStudioRuntime();
-  const [cardPreviewSrc, setCardPreviewSrc] = useState("/textures/nfc-card-front.webp");
 
   useGSAP(
     () => {
@@ -147,12 +146,7 @@ export function HeroSection() {
                 <div className="rounded-2xl border border-graphite/15 bg-graphite p-2.5 shadow-xl transition-transform duration-300 ease-out hover:-translate-y-1 hover:-rotate-1 prismatic-border-hover">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={cardPreviewSrc}
-                    onError={() => {
-                      if (cardPreviewSrc !== "/textures/nfc-card-front.png") {
-                        setCardPreviewSrc("/textures/nfc-card-front.png");
-                      }
-                    }}
+                    src="/textures/nfc-card-front.webp"
                     alt="Suryajyoti Digitals matte-graphite tap-to-share NFC smart card preview"
                     width={1200}
                     height={756}

@@ -9,7 +9,6 @@ export type TextureKey =
 
 export interface TextureSpec {
   readonly path: string;
-  readonly fallbackPngPath: string;
   readonly width: number;
   readonly height: number;
   readonly aspectRatio: number;
@@ -18,35 +17,30 @@ export interface TextureSpec {
 export const TEXTURE_SPECS: Readonly<Record<TextureKey, TextureSpec>> = {
   "nfc-card-front": {
     path: "/textures/nfc-card-front.webp",
-    fallbackPngPath: "/textures/nfc-card-front.png",
     width: 1200,
     height: 756,
     aspectRatio: 1200 / 756,
   },
   "nfc-card-back": {
     path: "/textures/nfc-card-back.webp",
-    fallbackPngPath: "/textures/nfc-card-back.png",
     width: 1200,
     height: 756,
     aspectRatio: 1200 / 756,
   },
   "web-screen-ui": {
     path: "/textures/web-screen-ui.webp",
-    fallbackPngPath: "/textures/web-screen-ui.png",
     width: 1280,
     height: 720,
     aspectRatio: 1280 / 720,
   },
   "gbp-card-ui": {
     path: "/textures/gbp-card-ui.webp",
-    fallbackPngPath: "/textures/gbp-card-ui.png",
     width: 1200,
     height: 900,
     aspectRatio: 1200 / 900,
   },
   "invite-card-art": {
     path: "/textures/invite-card-art.webp",
-    fallbackPngPath: "/textures/invite-card-art.png",
     width: 900,
     height: 1600,
     aspectRatio: 900 / 1600,
