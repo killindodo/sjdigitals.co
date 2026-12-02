@@ -59,8 +59,8 @@ export const PORTFOLIO_ITEMS: readonly PortfolioItem[] = [
     featured: true,
     videoSrc: "/media/samplesj-web.mp4",
     fallbackVideoSrc: "/media/samplesj.mp4",
-    poster: "/media/samplesj-poster.webp",
-    fallbackPoster: "/media/samplesj-poster.jpg",
+    poster: "/media/samplesj-web-poster.webp",
+    fallbackPoster: "/media/samplesj-poster.webp",
   },
   {
     id: "complete-brand-identity-system",

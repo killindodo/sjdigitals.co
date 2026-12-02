@@ -170,7 +170,8 @@ describe("Portfolio data & verified media references", () => {
     assert.ok(sunEmblem);
     assert.equal(sunEmblem.title, "Architectural Copper-Gold Sun Emblem");
     assert.equal(sunEmblem.fallbackVideoSrc, "/media/samplesj.mp4");
-    assert.equal(sunEmblem.poster, "/media/samplesj-poster.webp");
+    assert.equal(sunEmblem.poster, "/media/samplesj-web-poster.webp");
+    assert.equal(sunEmblem.fallbackPoster, "/media/samplesj-poster.webp");
 
     const titles = new Set(PORTFOLIO_ITEMS.map((item) => item.title));
     for (const expectedTitle of [
