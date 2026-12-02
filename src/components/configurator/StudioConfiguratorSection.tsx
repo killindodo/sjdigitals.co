@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { PRODUCT_FAMILIES } from "@/data/services";
 import type { PricingTier, ProductFamilyId } from "@/data/services";
@@ -44,7 +44,7 @@ function pickActiveTierSelections(
 }
 
 export function StudioConfiguratorSection() {
-  const { scrollToTarget } = useStudioRuntime();
+  const { scrollToTarget, subscribeServicePreselect } = useStudioRuntime();
 
   const [selectedStationIds, setSelectedStationIds] = useState<ProductFamilyId[]>([]);
   const [selectedTierByFamily, setSelectedTierByFamily] = useState<
@@ -54,6 +54,15 @@ export function StudioConfiguratorSection() {
   const [inspectedStationId, setInspectedStationId] =
     useState<ProductFamilyId>("web-digital-menus");
   const [isModalOpen, setIsModalOpen] = useState(false);
+
+  useEffect(() => {
+    return subscribeServicePreselect((familyId) => {
+      setInspectedStationId(familyId);
+      setSelectedStationIds((prev) =>
+        prev.includes(familyId) ? prev : sortStationIdsCanonically([...prev, familyId]),
+      );
+    });
+  }, [subscribeServicePreselect]);
 
   const activeTierSelections = useMemo(
     () => pickActiveTierSelections(selectedStationIds, selectedTierByFamily),
@@ -263,7 +272,7 @@ export function StudioConfiguratorSection() {
           <div className="max-w-2xl">
             <h2
               id="studio-map-heading"
-              className="font-display text-3xl md:text-4xl font-semibold tracking-tight text-graphite"
+              className="font-sans text-3xl md:text-4xl font-bold tracking-tight text-graphite"
             >
               Build Your Package
             </h2>

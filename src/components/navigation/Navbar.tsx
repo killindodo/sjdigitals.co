@@ -61,7 +61,7 @@ export function Navbar() {
             priority
             className="h-8 sm:h-9 w-auto object-contain shrink-0"
           />
-          <span className="font-display text-base sm:text-[17px] font-semibold tracking-tight text-graphite">
+          <span className="font-sans text-base sm:text-[17px] font-bold tracking-tight text-graphite">
             {BRAND_CONFIG.brandName}
           </span>
         </a>

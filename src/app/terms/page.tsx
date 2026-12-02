@@ -22,7 +22,7 @@ export default function TermsOfServicePage() {
             className="inline-flex items-center gap-2.5 text-sm font-medium text-graphite hover:text-solar transition-colors"
           >
             <span className="inline-block h-2 w-2 rounded-full bg-solar" aria-hidden="true" />
-            <span className="font-display font-semibold tracking-tight">
+            <span className="font-sans font-semibold tracking-tight">
               {BRAND_CONFIG.brandName}
             </span>
           </Link>
@@ -46,7 +46,7 @@ export default function TermsOfServicePage() {
             <p className="font-mono text-xs uppercase tracking-[0.18em] text-slate-text mb-3">
               Service Agreement // Effective {LAST_UPDATED_LABEL}
             </p>
-            <h1 className="font-display text-3xl md:text-4xl font-semibold tracking-tight text-graphite mb-4">
+            <h1 className="font-sans text-3xl md:text-4xl font-semibold tracking-tight text-graphite mb-4">
               Terms of Service
             </h1>
             <p className="text-base leading-relaxed text-slate-text">
@@ -62,7 +62,7 @@ export default function TermsOfServicePage() {
 
           <div className="space-y-8 text-[15px] leading-relaxed text-slate-text">
             <section>
-              <h2 className="font-display text-xl font-semibold text-graphite mb-2.5">
+              <h2 className="font-sans text-xl font-semibold text-graphite mb-2.5">
                 1. Indicative Quotations &amp; Scope Confirmation
               </h2>
               <p>
@@ -76,7 +76,7 @@ export default function TermsOfServicePage() {
             </section>
 
             <section>
-              <h2 className="font-display text-xl font-semibold text-graphite mb-2.5">
+              <h2 className="font-sans text-xl font-semibold text-graphite mb-2.5">
                 2. Client Inputs, Turnarounds &amp; Revisions
               </h2>
               <p className="mb-3">
@@ -98,7 +98,7 @@ export default function TermsOfServicePage() {
             </section>
 
             <section>
-              <h2 className="font-display text-xl font-semibold text-graphite mb-2.5">
+              <h2 className="font-sans text-xl font-semibold text-graphite mb-2.5">
                 3. Third-Party Platforms, Domains &amp; NFC Hardware
               </h2>
               <p>
@@ -113,7 +113,7 @@ export default function TermsOfServicePage() {
             </section>
 
             <section>
-              <h2 className="font-display text-xl font-semibold text-graphite mb-2.5">
+              <h2 className="font-sans text-xl font-semibold text-graphite mb-2.5">
                 4. Payments &amp; Intellectual Property
               </h2>
               <p>
@@ -126,7 +126,7 @@ export default function TermsOfServicePage() {
             </section>
 
             <section>
-              <h2 className="font-display text-xl font-semibold text-graphite mb-2.5">
+              <h2 className="font-sans text-xl font-semibold text-graphite mb-2.5">
                 5. Limitation of Liability &amp; Governing Law
               </h2>
               <p className="mb-3">
@@ -143,7 +143,7 @@ export default function TermsOfServicePage() {
             </section>
 
             <section>
-              <h2 className="font-display text-xl font-semibold text-graphite mb-2.5">
+              <h2 className="font-sans text-xl font-semibold text-graphite mb-2.5">
                 6. Studio Contact
               </h2>
               <div className="rounded-xl border border-graphite/10 bg-white/80 p-4 text-sm text-graphite space-y-1">

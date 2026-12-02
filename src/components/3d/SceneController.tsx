@@ -1,84 +1,40 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ContactShadows } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { useStudioRuntime } from "@/components/motion/StudioRuntimeProvider";
-import { CardFan } from "./CardFan";
-import { GbpPin } from "./GbpPin";
-import { Monitor } from "./Monitor";
 import { NfcCard } from "./NfcCard";
-
-interface StagePoseTarget {
-  group: THREE.Group | null;
-  weight: number;
-  x: number;
-  y: number;
-  z: number;
-  scale: number;
-  rotX: number;
-  rotY: number;
-  rotZ: number;
-}
-
-function computeChapterPlateau(chapterFloat: number, index: number): number {
-  const dist = Math.abs(chapterFloat - index);
-  if (dist <= 0.28) return 1;
-  if (dist >= 0.56) return 0;
-  const t = (dist - 0.28) / 0.28;
-  return 1 - t * t * (3 - 2 * t);
-}
-
-function applyStagePose(pose: StagePoseTarget, dt: number): void {
-  const { group, weight, x, y, z, scale, rotX, rotY, rotZ } = pose;
-  if (!group) return;
-
-  if (weight <= 0.01) {
-    group.visible = false;
-    return;
-  }
-
-  const enterSlideY = (1 - weight) * -0.42;
-  const enterTurnY = (1 - weight) * 0.34;
-  const targetScale = Math.max(0.001, scale * weight);
-
-  if (!group.visible) {
-    // Snap X/Y/rotation on wake so actors never fly across the left HUD column
-    group.position.set(x, y + enterSlideY, z);
-    group.rotation.set(rotX, rotY + enterTurnY, rotZ);
-    group.scale.setScalar(targetScale);
-    group.visible = true;
-    return;
-  }
-
-  group.position.x = THREE.MathUtils.damp(group.position.x, x, 8, dt);
-  group.position.y = THREE.MathUtils.damp(group.position.y, y + enterSlideY, 8, dt);
-  group.position.z = THREE.MathUtils.damp(group.position.z, z, 8, dt);
-
-  group.rotation.x = THREE.MathUtils.damp(group.rotation.x, rotX, 7.5, dt);
-  group.rotation.y = THREE.MathUtils.damp(group.rotation.y, rotY + enterTurnY, 7.5, dt);
-  group.rotation.z = THREE.MathUtils.damp(group.rotation.z, rotZ, 7.5, dt);
-
-  const nextScale = THREE.MathUtils.damp(group.scale.x, targetScale, 8.5, dt);
-  group.scale.setScalar(nextScale);
-}
+import { ShowroomTurntable } from "./ShowroomTurntable";
 
 export function SceneController() {
-  const { scrollStateRef, pointerRef } = useStudioRuntime();
+  const { scrollStateRef, pointerRef, isGpuPaused } = useStudioRuntime();
 
-  const monitorGroupRef = useRef<THREE.Group>(null);
-  const nfcGroupRef = useRef<THREE.Group>(null);
-  const gbpGroupRef = useRef<THREE.Group>(null);
-  const fanGroupRef = useRef<THREE.Group>(null);
+  const heroGroupRef = useRef<THREE.Group>(null);
+  const heroShadowRef = useRef<THREE.Group>(null);
+  const turntableStageRef = useRef<THREE.Group>(null);
 
-  const nfcWaveStrengthRef = useRef(0.18);
+  const heroWaveStrengthRef = useRef(0);
+  const turntableWaveStrengthRef = useRef(0);
+  const chapterFloatRef = useRef(0);
+  const showcaseWeightRef = useRef(0);
+  const pointerXRef = useRef(0);
+  const pointerYRef = useRef(0);
+
+  const [isMobileStage, setIsMobileStage] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const update = () => setIsMobileStage(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
 
   const animRef = useRef({
-    ch0: 0,
-    nfc: 1,
-    ch2: 0,
-    ch3: 0,
-    heroBlend: 1,
+    heroWeight: 1,
+    showcaseWeight: 0,
     pointerX: 0,
     pointerY: 0,
   });
@@ -89,14 +45,52 @@ export function SceneController() {
     const { size, camera } = state;
     const isMobile = size.width < 768;
 
-    // 1. Responsive camera FOV + distance framing
+    const scroll = scrollStateRef.current;
+    const pointer = pointerRef.current;
+
+    const postExit = 1 - THREE.MathUtils.clamp(scroll.postShowcaseWeight, 0, 1);
+    const heroTarget = THREE.MathUtils.clamp(scroll.heroWeight, 0, 1) * postExit;
+    const showcaseTarget =
+      THREE.MathUtils.clamp(scroll.showcaseWeight, 0, 1) * postExit;
+    chapterFloatRef.current = THREE.MathUtils.clamp(scroll.chapterFloat, 0, 4);
+
+    const anim = animRef.current;
+    anim.heroWeight = THREE.MathUtils.damp(anim.heroWeight, heroTarget, 11, dt);
+    anim.showcaseWeight = THREE.MathUtils.damp(
+      anim.showcaseWeight,
+      showcaseTarget,
+      10,
+      dt,
+    );
+    showcaseWeightRef.current = anim.showcaseWeight;
+
+    const rawPx = pointer.active ? THREE.MathUtils.clamp(pointer.x, -1, 1) : 0;
+    const rawPy = pointer.active ? THREE.MathUtils.clamp(pointer.y, -1, 1) : 0;
+    anim.pointerX = THREE.MathUtils.damp(anim.pointerX, rawPx, 5.5, dt);
+    anim.pointerY = THREE.MathUtils.damp(anim.pointerY, rawPy, 5.5, dt);
+    pointerXRef.current = anim.pointerX;
+    pointerYRef.current = anim.pointerY;
+
+    // 1. Responsive Camera Framing (slightly wider in showcase so adjacent turntable pedestals stay visible)
     const perspCam = camera as THREE.PerspectiveCamera;
     const targetFov = isMobile ? 48 : 38;
-    const targetCamZ = isMobile ? 7.35 : 6.2;
+    const targetCamZ = isMobile
+      ? THREE.MathUtils.lerp(7.35, 8.4, anim.showcaseWeight)
+      : THREE.MathUtils.lerp(6.2, 6.85, anim.showcaseWeight);
     const targetCamY = isMobile ? 0.12 : 0.15;
 
-    perspCam.position.z = THREE.MathUtils.damp(perspCam.position.z, targetCamZ, 6, dt);
-    perspCam.position.y = THREE.MathUtils.damp(perspCam.position.y, targetCamY, 6, dt);
+    perspCam.position.z = THREE.MathUtils.damp(
+      perspCam.position.z,
+      targetCamZ,
+      6,
+      dt,
+    );
+    perspCam.position.y = THREE.MathUtils.damp(
+      perspCam.position.y,
+      targetCamY,
+      6,
+      dt,
+    );
 
     if (typeof perspCam.fov === "number") {
       const prevFov = perspCam.fov;
@@ -107,147 +101,98 @@ export function SceneController() {
       }
     }
 
-    // Live world-space viewport width at z = 0
     const camDist = Math.max(1, Math.abs(perspCam.position.z));
     const vHeight =
       2 * Math.tan(THREE.MathUtils.degToRad((perspCam.fov || 38) * 0.5)) * camDist;
     const vWidth = vHeight * (size.width / Math.max(1, size.height));
 
-    // 2. Read scroll & pointer refs cleanly (ZERO useState inside useFrame)
-    const scroll = scrollStateRef.current;
-    const pointer = pointerRef.current;
+    // 2. Hero Interactive NFC Card (Right half desktop, upper stage mobile)
+    const heroGroup = heroGroupRef.current;
+    if (heroGroup) {
+      if (anim.heroWeight <= 0.04) {
+        heroGroup.visible = false;
+      } else {
+        const heroDesktopX = THREE.MathUtils.clamp(vWidth * 0.245, 1.32, 1.82);
+        const heroDesktopScale = THREE.MathUtils.clamp(vWidth / 6.7, 0.7, 1.02);
+        const heroMobileScale = THREE.MathUtils.clamp(vWidth / 3.85, 0.54, 0.78);
+        const targetHeroScale =
+          (isMobile ? 1.0 * heroMobileScale : 1.08 * heroDesktopScale) *
+          anim.heroWeight;
+        const idleFloat = Math.sin(t * 1.15) * 0.045;
+        const exitShiftY = (1 - anim.heroWeight) * -0.36;
 
-    const postExit = 1 - THREE.MathUtils.clamp(scroll.postShowcaseWeight, 0, 1);
-    const heroTarget = THREE.MathUtils.clamp(scroll.heroWeight, 0, 1) * postExit;
-    const showcaseTarget =
-      THREE.MathUtils.clamp(scroll.showcaseWeight, 0, 1) * postExit;
-    const chapterFloat = THREE.MathUtils.clamp(scroll.chapterFloat, 0, 3);
+        heroGroup.position.set(
+          isMobile ? 0 : heroDesktopX,
+          (isMobile ? 1.18 : 0.05) + idleFloat + exitShiftY,
+          0.08,
+        );
+        heroGroup.rotation.set(
+          0.08 - anim.pointerY * 0.26 + Math.cos(t * 0.8) * 0.04,
+          -0.24 + anim.pointerX * 0.42 + Math.sin(t * 0.55) * 0.09,
+          anim.pointerX * -0.05,
+        );
+        heroGroup.scale.setScalar(Math.max(0.001, targetHeroScale));
+        heroGroup.visible = true;
+      }
+    }
+    heroWaveStrengthRef.current = 0;
 
-    const ch0Target = showcaseTarget * computeChapterPlateau(chapterFloat, 0);
-    const ch1Target = showcaseTarget * computeChapterPlateau(chapterFloat, 1);
-    const ch2Target = showcaseTarget * computeChapterPlateau(chapterFloat, 2);
-    const ch3Target = showcaseTarget * computeChapterPlateau(chapterFloat, 3);
+    if (heroShadowRef.current) {
+      heroShadowRef.current.visible = anim.heroWeight > 0.15;
+    }
 
-    const nfcTarget = Math.min(1, heroTarget + ch1Target);
-    const targetHeroBlend =
-      heroTarget + ch1Target > 0.001
-        ? heroTarget / (heroTarget + ch1Target)
-        : 0;
+    // 3. Showroom 5-Pedestal Circular Turntable (Centered horizontally in upper ~58% of viewport)
+    const stageGroup = turntableStageRef.current;
+    if (stageGroup) {
+      if (anim.showcaseWeight <= 0.01) {
+        stageGroup.visible = false;
+      } else {
+        const stageScaleBase = isMobile
+          ? THREE.MathUtils.clamp(vWidth / 4.45, 0.56, 0.78)
+          : THREE.MathUtils.clamp(vWidth / 8.0, 0.76, 1.02);
+        const enterLiftY = (1 - anim.showcaseWeight) * -0.45;
+        const stageY = (isMobile ? 1.04 : 0.62) + enterLiftY;
+        const scale = Math.max(0.001, stageScaleBase * anim.showcaseWeight);
 
-    const anim = animRef.current;
-    anim.ch0 = THREE.MathUtils.damp(anim.ch0, ch0Target, 7.5, dt);
-    anim.nfc = THREE.MathUtils.damp(anim.nfc, nfcTarget, 7.5, dt);
-    anim.ch2 = THREE.MathUtils.damp(anim.ch2, ch2Target, 7.5, dt);
-    anim.ch3 = THREE.MathUtils.damp(anim.ch3, ch3Target, 7.5, dt);
-    anim.heroBlend = THREE.MathUtils.damp(anim.heroBlend, targetHeroBlend, 6.5, dt);
-
-    const rawPx = pointer.active ? THREE.MathUtils.clamp(pointer.x, -1, 1) : 0;
-    const rawPy = pointer.active ? THREE.MathUtils.clamp(pointer.y, -1, 1) : 0;
-    anim.pointerX = THREE.MathUtils.damp(anim.pointerX, rawPx, 5.5, dt);
-    anim.pointerY = THREE.MathUtils.damp(anim.pointerY, rawPy, 5.5, dt);
-
-    // Clean chamfered card in Hero; vibrant prismatic tap waves in Chapter 1
-    const waveTarget = THREE.MathUtils.clamp(ch1Target * 1.0, 0, 1);
-    nfcWaveStrengthRef.current = THREE.MathUtils.damp(
-      nfcWaveStrengthRef.current,
-      waveTarget,
-      6,
-      dt,
-    );
-
-    // 3. Responsive desktop (right half) vs mobile (upper 45% centered) coordinates
-    const desktopX = THREE.MathUtils.clamp(vWidth * 0.245, 1.32, 1.82);
-    const desktopScale = THREE.MathUtils.clamp(vWidth / 6.7, 0.7, 1.02);
-
-    const mobileY = 0.94;
-    const mobileScale = THREE.MathUtils.clamp(vWidth / 3.85, 0.54, 0.78);
-
-    const baseX = isMobile ? 0 : desktopX;
-    const idleFloat = Math.sin(t * 1.15) * 0.045;
-
-    // Chapter 0: Workstation Monitor + QR Menu Stand
-    applyStagePose(
-      {
-        group: monitorGroupRef.current,
-        weight: anim.ch0,
-        x: baseX,
-        y: (isMobile ? mobileY + 0.02 : -0.02) + idleFloat,
-        z: 0,
-        scale: isMobile ? 0.84 * mobileScale : 0.86 * desktopScale,
-        rotX: 0.05 - anim.pointerY * 0.12,
-        rotY: -0.2 + anim.pointerX * 0.22 + Math.sin(t * 0.45) * 0.07,
-        rotZ: 0,
-      },
-      dt,
-    );
-
-    // Hero & Chapter 1: CR80 NFC Smart Card
-    const nfcScaleDesktop = THREE.MathUtils.lerp(1.1, 1.06, anim.heroBlend);
-    const nfcMobileY = THREE.MathUtils.lerp(mobileY, 1.18, anim.heroBlend);
-    applyStagePose(
-      {
-        group: nfcGroupRef.current,
-        weight: anim.nfc,
-        x: baseX,
-        y: (isMobile ? nfcMobileY : 0.05) + idleFloat,
-        z: 0.08,
-        scale: isMobile ? 1.0 * mobileScale : nfcScaleDesktop * desktopScale,
-        rotX: 0.08 - anim.pointerY * 0.26 + Math.cos(t * 0.8) * 0.04,
-        rotY:
-          -0.24 +
-          anim.pointerX * 0.42 +
-          Math.sin(t * 0.55) * (0.14 - anim.heroBlend * 0.05),
-        rotZ: anim.pointerX * -0.05,
-      },
-      dt,
-    );
-
-    // Chapter 2: Architectural Map Pin + 4:3 GBP Card
-    applyStagePose(
-      {
-        group: gbpGroupRef.current,
-        weight: anim.ch2,
-        x: isMobile ? 0 : baseX - 0.02,
-        y: (isMobile ? mobileY : 0.02) + idleFloat,
-        z: 0,
-        scale: isMobile ? 0.92 * mobileScale : 0.94 * desktopScale,
-        rotX: 0.04 - anim.pointerY * 0.14,
-        rotY: -0.14 + anim.pointerX * 0.24 + Math.sin(t * 0.48) * 0.08,
-        rotZ: 0,
-      },
-      dt,
-    );
-
-    // Chapter 3: Layered 3-Card Fan + 9:16 Wedding Invite
-    applyStagePose(
-      {
-        group: fanGroupRef.current,
-        weight: anim.ch3,
-        x: baseX,
-        y: (isMobile ? mobileY - 0.02 : 0.02) + idleFloat,
-        z: 0,
-        scale: isMobile ? 0.88 * mobileScale : 0.94 * desktopScale,
-        rotX: 0.04 - anim.pointerY * 0.14,
-        rotY: -0.10 + anim.pointerX * 0.24 + Math.sin(t * 0.5) * 0.07,
-        rotZ: 0,
-      },
-      dt,
-    );
+        stageGroup.position.set(0, stageY, 0);
+        stageGroup.rotation.set(isMobile ? 0.08 : 0.1, 0, 0);
+        stageGroup.scale.setScalar(scale);
+        stageGroup.visible = true;
+      }
+    }
   });
 
   return (
     <group>
-      <group ref={monitorGroupRef} visible={false}>
-        <Monitor />
+      {/* Hero Interactive NFC Card */}
+      <group ref={heroGroupRef} visible>
+        <NfcCard waveStrengthRef={heroWaveStrengthRef} />
       </group>
-      <group ref={nfcGroupRef} visible>
-        <NfcCard waveStrengthRef={nfcWaveStrengthRef} />
+
+      {/* Hero-only floor shadow so Showroom Spec Plate stays spotless */}
+      <group ref={heroShadowRef} visible>
+        <ContactShadows
+          position={[0, -1.65, 0]}
+          opacity={0.32}
+          scale={11}
+          blur={2.4}
+          far={4.5}
+          frames={isGpuPaused ? 0 : undefined}
+          resolution={256}
+          color="#111318"
+        />
       </group>
-      <group ref={gbpGroupRef} visible={false}>
-        <GbpPin />
-      </group>
-      <group ref={fanGroupRef} visible={false}>
-        <CardFan />
+
+      {/* 5-Pedestal Futuristic Showroom Turntable */}
+      <group ref={turntableStageRef} visible={false}>
+        <ShowroomTurntable
+          chapterFloatRef={chapterFloatRef}
+          showcaseWeightRef={showcaseWeightRef}
+          pointerXRef={pointerXRef}
+          pointerYRef={pointerYRef}
+          nfcWaveStrengthRef={turntableWaveStrengthRef}
+          isMobile={isMobileStage}
+        />
       </group>
     </group>
   );

@@ -17,9 +17,12 @@ import {
   type TextureKey,
 } from "@/lib/proceduralTextures";
 
-const ALL_STUDIO_TEXTURE_PATHS: string[] = Object.values(TEXTURE_SPECS).map(
-  (spec) => spec.path,
-);
+const BRAND_LOGO_PATH = "/media/sjlogo.webp";
+
+const ALL_STUDIO_TEXTURE_PATHS: string[] = [
+  ...Object.values(TEXTURE_SPECS).map((spec) => spec.path),
+  BRAND_LOGO_PATH,
+];
 
 let hasPreloadedTextures = false;
 
@@ -239,6 +242,133 @@ export function StudioTexture({ textureKey, children }: StudioTextureProps) {
     <TextureErrorBoundary fallback={fallbackSlot}>
       <Suspense fallback={fallbackSlot}>
         <WebpTextureSlot textureKey={textureKey}>{children}</WebpTextureSlot>
+      </Suspense>
+    </TextureErrorBoundary>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Brand Logo Texture (/media/sjlogo.webp, 800x333) with procedural fallback
+// ---------------------------------------------------------------------------
+
+function createBrandLogoFallbackTexture(): THREE.CanvasTexture {
+  const width = 800;
+  const height = 333;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+
+  if (ctx) {
+    ctx.clearRect(0, 0, width, height);
+
+    const goldGrad = ctx.createLinearGradient(80, 40, width - 80, height - 40);
+    goldGrad.addColorStop(0, "#F5C469");
+    goldGrad.addColorStop(0.5, "#D97706");
+    goldGrad.addColorStop(1, "#925C12");
+
+    ctx.strokeStyle = goldGrad;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(170, height / 2, 62, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = goldGrad;
+    ctx.beginPath();
+    ctx.arc(170, height / 2, 26, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#F7F7F5";
+    ctx.font = '700 54px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText("SURYAJYOTI", 268, height / 2 - 22);
+
+    ctx.fillStyle = "#F5C469";
+    ctx.font = '600 24px "JetBrains Mono", monospace';
+    ctx.fillText("DIGITALS  ·  BRAND STUDIO", 272, height / 2 + 34);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function BrandLogoWebpSlot({
+  children,
+}: {
+  children: (texture: THREE.Texture) => ReactNode;
+}) {
+  const texture = useTexture(BRAND_LOGO_PATH, configureStudioTexture);
+  return <>{children(texture)}</>;
+}
+
+function BrandLogoFallbackSlot({
+  children,
+}: {
+  children: (texture: THREE.Texture) => ReactNode;
+}) {
+  const texture = useSyncExternalStore(
+    (listener) => {
+      brandLogoListeners.add(listener);
+      return () => brandLogoListeners.delete(listener);
+    },
+    () => brandLogoFallbackCache?.texture ?? null,
+    () => null,
+  );
+
+  useEffect(() => {
+    acquireBrandLogoFallback();
+    return () => {
+      releaseBrandLogoFallback();
+    };
+  }, []);
+
+  if (!texture) return null;
+  return <>{children(texture)}</>;
+}
+
+let brandLogoFallbackCache: { texture: THREE.CanvasTexture; refs: number } | null = null;
+const brandLogoListeners = new Set<() => void>();
+
+function acquireBrandLogoFallback(): void {
+  if (brandLogoFallbackCache) {
+    brandLogoFallbackCache.refs += 1;
+    return;
+  }
+  brandLogoFallbackCache = {
+    texture: createBrandLogoFallbackTexture(),
+    refs: 1,
+  };
+  for (const listener of brandLogoListeners) listener();
+}
+
+function releaseBrandLogoFallback(): void {
+  if (!brandLogoFallbackCache) return;
+  brandLogoFallbackCache.refs -= 1;
+  if (brandLogoFallbackCache.refs <= 0) {
+    disposeTexture(brandLogoFallbackCache.texture);
+    brandLogoFallbackCache = null;
+    for (const listener of brandLogoListeners) listener();
+  }
+}
+
+export function BrandLogoTexture({
+  children,
+}: {
+  children: (texture: THREE.Texture) => ReactNode;
+}) {
+  const fallbackSlot = <BrandLogoFallbackSlot>{children}</BrandLogoFallbackSlot>;
+  return (
+    <TextureErrorBoundary fallback={fallbackSlot}>
+      <Suspense fallback={fallbackSlot}>
+        <BrandLogoWebpSlot>{children}</BrandLogoWebpSlot>
       </Suspense>
     </TextureErrorBoundary>
   );

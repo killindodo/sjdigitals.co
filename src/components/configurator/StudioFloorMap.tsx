@@ -169,7 +169,7 @@ export function StudioFloorMap({
                     </div>
 
                     {/* Title + Plain-English Description */}
-                    <h3 className="mt-4 font-display text-lg sm:text-xl font-semibold tracking-tight text-graphite">
+                    <h3 className="mt-4 font-sans text-lg sm:text-xl font-bold tracking-tight text-graphite">
                       {friendlyTitle}
                     </h3>
                     <p className="mt-1.5 text-sm leading-relaxed text-slate-text">
@@ -182,15 +182,15 @@ export function StudioFloorMap({
                     <div>
                       {isSelected && activeSummary ? (
                         <>
-                          <span className="block text-[11px] font-medium text-amber-800">
+                          <span className="block font-mono text-[11px] uppercase tracking-[0.12em] font-medium text-amber-700">
                             {getFriendlyTierLabel(activeTier.id, activeTier.label)}
                           </span>
-                          <span className="font-display text-base sm:text-lg font-semibold text-graphite">
+                          <span className="font-mono tabular-nums text-base sm:text-lg font-semibold text-graphite">
                             {activeSummary.priceRangeLabel}
                           </span>
                         </>
                       ) : (
-                        <span className="font-display text-base sm:text-lg font-semibold text-graphite">
+                        <span className="font-mono tabular-nums text-base sm:text-lg font-semibold text-amber-700">
                           {startingPriceLabel}
                         </span>
                       )}
@@ -256,9 +256,9 @@ export function StudioFloorMap({
                               ) : null}
                               <span className="font-semibold">{shortLabel}</span>
                               <span
-                                className={
-                                  isTierActive ? "text-pearl/80" : "text-slate-text"
-                                }
+                                className={`font-mono tabular-nums ${
+                                  isTierActive ? "text-pearl/85" : "text-slate-text"
+                                }`}
                               >
                                 {tierPrice}
                               </span>
@@ -285,7 +285,7 @@ export function StudioFloorMap({
       <div className="rounded-2xl border border-graphite/12 bg-white/90 p-5 shadow-2xs sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="inline-flex items-center gap-2 font-display text-base sm:text-lg font-semibold tracking-tight text-graphite">
+            <h3 className="inline-flex items-center gap-2 font-sans text-base sm:text-lg font-bold tracking-tight text-graphite">
               <Sparkles className="h-4 w-4 text-solar" aria-hidden="true" />
               <span>Optional Extras</span>
             </h3>
@@ -333,7 +333,7 @@ export function StudioFloorMap({
                 )}
                 <span className="font-semibold">{friendlyLabel}</span>
                 <span
-                  className={`text-xs font-medium ${
+                  className={`font-mono tabular-nums text-xs font-medium ${
                     isAddonActive ? "text-solar" : "text-slate-text"
                   }`}
                 >

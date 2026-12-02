@@ -290,12 +290,12 @@ export function EstimateDock({
                   <div className="mt-0.5 flex flex-wrap items-baseline gap-2.5">
                     <span
                       aria-live="polite"
-                      className="font-display text-2xl sm:text-[1.75rem] font-semibold tracking-tight text-graphite"
+                      className="font-mono tabular-nums text-2xl sm:text-[1.75rem] font-semibold tracking-tight text-graphite"
                     >
                       {quotation.formattedTotalRange}
                     </span>
                     {recurringNote ? (
-                      <span className="text-xs sm:text-sm font-medium text-amber-800">
+                      <span className="font-mono tabular-nums text-xs sm:text-sm font-medium text-amber-700">
                         {recurringNote}
                       </span>
                     ) : null}

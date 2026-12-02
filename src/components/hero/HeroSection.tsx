@@ -93,7 +93,7 @@ export function HeroSection() {
               </span>
             </div>
 
-            <h1 className="font-display text-3xl sm:text-5xl lg:text-[3.5rem] font-semibold leading-[1.08] tracking-[-0.025em] text-graphite mb-3.5 md:mb-5">
+            <h1 className="font-display font-semibold text-[clamp(2rem,5.2vw,4.25rem)] leading-[1.04] tracking-[-0.03em] text-balance text-graphite mb-3.5 md:mb-5">
               Digital Hardware, Web Systems &amp; Local Growth Built to Convert.
             </h1>
 
@@ -126,7 +126,7 @@ export function HeroSection() {
               {HERO_SPEC_PILLS.map((pill) => (
                 <span
                   key={pill.label}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-graphite/10 bg-white/80 backdrop-blur-sm px-3 py-1.5 font-mono text-xs text-graphite shadow-2xs"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-graphite/10 bg-white/80 backdrop-blur-sm px-3 py-1.5 font-mono tabular-nums text-xs text-graphite shadow-2xs"
                 >
                   {renderPillIcon(pill.icon)}
                   <span>{pill.label}</span>

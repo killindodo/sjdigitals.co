@@ -303,7 +303,7 @@ function PortfolioVideoCard({
             </span>
           </div>
 
-          <h3 className="font-display text-xl font-semibold tracking-tight text-graphite">
+          <h3 className="font-sans text-xl font-semibold tracking-tight text-graphite">
             {item.title}
           </h3>
           <p className="mt-2 text-sm leading-relaxed text-slate-text">{item.summary}</p>
@@ -686,7 +686,7 @@ function FeaturedPortfolioCard({
             </span>
           </div>
 
-          <h3 className="font-display text-lg sm:text-xl font-semibold tracking-tight text-graphite">
+          <h3 className="font-sans text-lg sm:text-xl font-semibold tracking-tight text-graphite">
             {item.title}
           </h3>
           <p className="mt-2 text-sm leading-relaxed text-slate-text">{item.summary}</p>
@@ -863,7 +863,7 @@ export function VideoGrid({ onSelectStation }: VideoGridProps = {}) {
               <Layers className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
               <span>Featured Work &amp; Live Websites</span>
             </div>
-            <h2 className="font-display text-3xl md:text-4xl font-semibold tracking-tight text-graphite">
+            <h2 className="font-sans text-3xl md:text-4xl font-semibold tracking-tight text-graphite">
               Live Client Websites, Brand Systems &amp; Smart Cards.
             </h2>
             <p className="mt-2.5 text-base leading-relaxed text-slate-text">

@@ -39,7 +39,7 @@ export function Footer() {
                 height={333}
                 className="h-9 w-auto object-contain shrink-0"
               />
-              <span className="font-display text-lg font-semibold tracking-tight text-graphite">
+              <span className="font-sans text-lg font-bold tracking-tight text-graphite">
                 {BRAND_CONFIG.brandName}
               </span>
             </div>

@@ -19,6 +19,99 @@ const FACE_H = FACE_W / CARD_ASPECT; // 1.53
 const SHELL_W = 2.14;
 const SHELL_H = FACE_H + 0.10; // 1.63
 
+const CATALOG_W = 0.86;
+const CATALOG_H = 1.04;
+
+function createWhatsappCatalogTexture(): THREE.CanvasTexture {
+  const width = 512;
+  const height = 620;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+
+  if (ctx) {
+    const bg = ctx.createLinearGradient(0, 0, 0, height);
+    bg.addColorStop(0, "#141821");
+    bg.addColorStop(1, "#0B0D12");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, width, height);
+
+    // Emerald WhatsApp Business top bar
+    ctx.fillStyle = "#16A34A";
+    ctx.fillRect(0, 0, width, 96);
+
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = '700 24px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = "left";
+    ctx.fillText("WhatsApp Catalog", 28, 56);
+
+    ctx.fillStyle = "rgba(255,255,255,0.85)";
+    ctx.font = '600 15px "JetBrains Mono", monospace';
+    ctx.fillText("1-CLICK ORDER", 28, 80);
+
+    // 2x2 Product grid tiles
+    const gap = 22;
+    const tileW = (width - 56 - gap) / 2;
+    const tileH = 176;
+    const items = [
+      { tag: "₹999", bar: "#22C55E" },
+      { tag: "₹1,499", bar: "#F59E0B" },
+      { tag: "₹2,500", bar: "#38BDF8" },
+      { tag: "₹4,999", bar: "#D97706" },
+    ];
+
+    items.forEach((item, idx) => {
+      const col = idx % 2;
+      const row = Math.floor(idx / 2);
+      const tx = 28 + col * (tileW + gap);
+      const ty = 124 + row * (tileH + gap);
+
+      ctx.fillStyle = "#1C212E";
+      ctx.beginPath();
+      ctx.roundRect(tx, ty, tileW, tileH, 18);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,0.1)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Thumbnail block
+      ctx.fillStyle = "rgba(255,255,255,0.08)";
+      ctx.beginPath();
+      ctx.roundRect(tx + 14, ty + 14, tileW - 28, 86, 12);
+      ctx.fill();
+
+      ctx.fillStyle = item.bar;
+      ctx.fillRect(tx + 14, ty + 114, 52, 6);
+
+      ctx.fillStyle = "#F5C469";
+      ctx.font = '700 22px "JetBrains Mono", monospace';
+      ctx.fillText(item.tag, tx + 14, ty + 154);
+    });
+
+    // Bottom Order CTA pill
+    ctx.fillStyle = "#16A34A";
+    ctx.beginPath();
+    ctx.roundRect(28, 528, width - 56, 60, 30);
+    ctx.fill();
+
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = '700 20px "JetBrains Mono", monospace';
+    ctx.textAlign = "center";
+    ctx.fillText("CART · ORDER NOW", width / 2, 565);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 function createTeardropPinShape(): THREE.Shape {
   const headCenterY = 0.22;
   const headRadius = 0.42;
@@ -45,6 +138,8 @@ export function GbpPin() {
   const pinGroupRef = useRef<THREE.Group>(null);
   const pulseRingRef = useRef<THREE.Mesh>(null);
   const pulseMatRef = useRef<THREE.MeshBasicMaterial>(null);
+  const catalogGroupRef = useRef<THREE.Group>(null);
+  const catalogMatRef = useRef<THREE.MeshStandardMaterial>(null);
 
   const geometries = useMemo(() => {
     // 1. Frosted-glass architectural card body
@@ -92,12 +187,51 @@ export function GbpPin() {
     // 5. Brushed-gold inner collar ring inside aperture
     const pinRingGeo = new THREE.TorusGeometry(0.195, 0.038, 22, 48);
 
+    // 6. Floating WhatsApp Business Catalog mini-card
+    const catalogShellShape = createRoundedRectShape(CATALOG_W, CATALOG_H, 0.075);
+    const catalogShellGeo = new THREE.ExtrudeGeometry(catalogShellShape, {
+      depth: 0.024,
+      bevelEnabled: true,
+      bevelThickness: 0.005,
+      bevelSize: 0.005,
+      bevelSegments: 3,
+      curveSegments: 14,
+    });
+    catalogShellGeo.translate(0, 0, -0.012);
+
+    const catalogFaceGeo = createUvNormalizedRoundedPlane(
+      CATALOG_W - 0.05,
+      CATALOG_H - 0.05,
+      0.055,
+      14,
+    );
+
     return {
       shellGeo,
       goldRimGeo,
       faceGeo,
       pinBodyGeo,
       pinRingGeo,
+      catalogShellGeo,
+      catalogFaceGeo,
+    };
+  }, []);
+
+  useEffect(() => {
+    const mat = catalogMatRef.current;
+    const catalogTex = createWhatsappCatalogTexture();
+    if (mat) {
+      mat.map = catalogTex;
+      mat.emissiveMap = catalogTex;
+      mat.needsUpdate = true;
+    }
+
+    return () => {
+      if (mat) {
+        mat.map = null;
+        mat.emissiveMap = null;
+      }
+      catalogTex.dispose();
     };
   }, []);
 
@@ -110,6 +244,8 @@ export function GbpPin() {
           geometries.faceGeo,
           geometries.pinBodyGeo,
           geometries.pinRingGeo,
+          geometries.catalogShellGeo,
+          geometries.catalogFaceGeo,
         ],
       });
     };
@@ -131,6 +267,12 @@ export function GbpPin() {
       const s = 0.75 + phase * 1.35;
       pulseRing.scale.set(s, s, 1);
       pulseMat.opacity = (1 - phase) * (1 - phase) * 0.52;
+    }
+
+    const catalog = catalogGroupRef.current;
+    if (catalog) {
+      catalog.position.y = -0.52 + Math.cos(t * 1.35) * 0.04;
+      catalog.rotation.y = 0.28 + Math.sin(t * 0.85) * 0.07;
     }
   });
 
@@ -245,6 +387,39 @@ export function GbpPin() {
             depthWrite={false}
             side={THREE.DoubleSide}
           />
+        </mesh>
+      </group>
+
+      {/* Floating WhatsApp Business Catalog Mini-Card */}
+      <group
+        ref={catalogGroupRef}
+        position={[-1.08, -0.52, 0.36]}
+        rotation={[-0.04, 0.28, 0.05]}
+      >
+        <mesh geometry={geometries.catalogShellGeo}>
+          <meshStandardMaterial
+            color="#111318"
+            metalness={0.78}
+            roughness={0.34}
+            envMapIntensity={1.15}
+          />
+        </mesh>
+        <mesh geometry={geometries.catalogFaceGeo} position={[0, 0, 0.018]}>
+          <meshStandardMaterial
+            ref={catalogMatRef}
+            color="#FFFFFF"
+            emissive="#FFFFFF"
+            emissiveIntensity={0.22}
+            roughness={0.24}
+            metalness={0.08}
+          />
+        </mesh>
+        <mesh
+          geometry={geometries.catalogFaceGeo}
+          position={[0, 0, -0.018]}
+          rotation={[0, Math.PI, 0]}
+        >
+          <meshStandardMaterial color="#181B22" metalness={0.74} roughness={0.38} />
         </mesh>
       </group>
     </group>

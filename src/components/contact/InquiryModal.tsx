@@ -379,7 +379,7 @@ export function InquiryModal({
                 </span>
                 <h2
                   id={titleId}
-                  className="mt-1 font-display text-2xl font-semibold tracking-tight text-graphite"
+                  className="mt-1 font-sans text-2xl font-semibold tracking-tight text-graphite"
                 >
                   {confirmation
                     ? "Enquiry Received & Scope Logged"
@@ -450,7 +450,7 @@ export function InquiryModal({
                               {item.tierLabel}
                             </span>
                           </div>
-                          <span className="shrink-0 font-mono text-xs font-semibold text-graphite">
+                          <span className="shrink-0 font-mono tabular-nums text-xs font-semibold text-graphite">
                             {item.priceRangeLabel}
                           </span>
                         </li>
@@ -466,7 +466,7 @@ export function InquiryModal({
                     <span className="text-sm font-medium text-slate-text">
                       Server-Verified Indicative Range
                     </span>
-                    <span className="font-display text-lg font-semibold text-graphite">
+                    <span className="font-mono tabular-nums text-lg font-semibold text-graphite">
                       {confirmation.quotation.formattedTotalRange}
                     </span>
                   </div>
@@ -504,7 +504,7 @@ export function InquiryModal({
                       Configured Estimate ({selectedStationIds.length}{" "}
                       {selectedStationIds.length === 1 ? "Station" : "Stations"})
                     </span>
-                    <span className="font-mono text-xs font-semibold text-graphite">
+                    <span className="font-mono tabular-nums text-xs font-semibold text-graphite">
                       {quotation.formattedTotalRange}
                     </span>
                   </div>
@@ -523,7 +523,7 @@ export function InquiryModal({
                             <span className="font-medium">{item.title}</span>
                             <span className="text-slate-text"> — {item.tierLabel}</span>
                           </span>
-                          <span className="shrink-0 font-mono text-xs font-semibold text-graphite">
+                          <span className="shrink-0 font-mono tabular-nums text-xs font-semibold text-graphite">
                             {item.priceRangeLabel}
                           </span>
                         </li>
@@ -540,7 +540,7 @@ export function InquiryModal({
                       <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-800" aria-hidden="true" />
                       <span>
                         Eligible for {quotation.comboRule?.label}: indicative combo range{" "}
-                        <strong className="font-mono">
+                        <strong className="font-mono tabular-nums">
                           {quotation.indicativeComboRangeInr.formattedRange}
                         </strong>
                         .

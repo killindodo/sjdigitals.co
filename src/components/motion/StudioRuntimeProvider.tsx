@@ -15,6 +15,8 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 
+import type { ProductFamilyId } from "@/data/services";
+
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
 export interface StudioScrollState {
@@ -40,7 +42,11 @@ export interface StudioRuntimeContextValue {
   reducedMotion: boolean;
   setGpuPaused: (sourceId: string, paused: boolean) => void;
   setScrollLocked: (locked: boolean) => void;
-  scrollToTarget: (target: string | number) => void;
+  scrollToTarget: (target: string | number, options?: { duration?: number }) => void;
+  requestServicePreselect: (familyId: ProductFamilyId) => void;
+  subscribeServicePreselect: (
+    listener: (familyId: ProductFamilyId) => void,
+  ) => () => void;
 }
 
 const DEFAULT_SCROLL_STATE: StudioScrollState = {
@@ -63,6 +69,9 @@ export function StudioRuntimeProvider({ children }: { children: ReactNode }) {
 
   const [isGpuPaused, setIsGpuPaused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const preselectListenersRef = useRef<Set<(familyId: ProductFamilyId) => void>>(
+    new Set(),
+  );
 
   const syncGpuPausedState = useCallback(() => {
     const nextPaused = pauseReasonsRef.current.size > 0;
@@ -173,10 +182,11 @@ export function StudioRuntimeProvider({ children }: { children: ReactNode }) {
   }, [reducedMotion]);
 
   const scrollToTarget = useCallback(
-    (target: string | number) => {
+    (target: string | number, options?: { duration?: number }) => {
+      const duration = options?.duration ?? 1.05;
       const lenis = lenisRef.current;
       if (lenis && !reducedMotion) {
-        lenis.scrollTo(target, { duration: 1.05 });
+        lenis.scrollTo(target, { duration });
         return;
       }
 
@@ -191,6 +201,22 @@ export function StudioRuntimeProvider({ children }: { children: ReactNode }) {
       }
     },
     [reducedMotion],
+  );
+
+  const requestServicePreselect = useCallback((familyId: ProductFamilyId) => {
+    for (const listener of preselectListenersRef.current) {
+      listener(familyId);
+    }
+  }, []);
+
+  const subscribeServicePreselect = useCallback(
+    (listener: (familyId: ProductFamilyId) => void) => {
+      preselectListenersRef.current.add(listener);
+      return () => {
+        preselectListenersRef.current.delete(listener);
+      };
+    },
+    [],
   );
 
   const setScrollLocked = useCallback((locked: boolean) => {
@@ -219,6 +245,8 @@ export function StudioRuntimeProvider({ children }: { children: ReactNode }) {
         setGpuPaused,
         setScrollLocked,
         scrollToTarget,
+        requestServicePreselect,
+        subscribeServicePreselect,
       }}
     >
       {children}

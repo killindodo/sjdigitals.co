@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { ContactShadows, Environment, Lightformer } from "@react-three/drei";
+import { Environment, Lightformer } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import * as THREE from "three";
 import { useStudioRuntime } from "@/components/motion/StudioRuntimeProvider";
@@ -188,17 +188,6 @@ export function StudioCanvas() {
             position={[0, -3.0, 4.0]}
             intensity={0.35}
             color="#FDE68A"
-          />
-
-          <ContactShadows
-            position={[0, -1.65, 0]}
-            opacity={0.34}
-            scale={11}
-            blur={2.4}
-            far={4.5}
-            frames={isGpuPaused ? 0 : undefined}
-            resolution={256}
-            color="#111318"
           />
 
           <SceneController />

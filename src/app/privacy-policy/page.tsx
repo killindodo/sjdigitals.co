@@ -22,7 +22,7 @@ export default function PrivacyPolicyPage() {
             className="inline-flex items-center gap-2.5 text-sm font-medium text-graphite hover:text-solar transition-colors"
           >
             <span className="inline-block h-2 w-2 rounded-full bg-solar" aria-hidden="true" />
-            <span className="font-display font-semibold tracking-tight">
+            <span className="font-sans font-semibold tracking-tight">
               {BRAND_CONFIG.brandName}
             </span>
           </Link>
@@ -46,7 +46,7 @@ export default function PrivacyPolicyPage() {
             <p className="font-mono text-xs uppercase tracking-[0.18em] text-slate-text mb-3">
               Legal &amp; Data Governance // Effective {LAST_UPDATED_LABEL}
             </p>
-            <h1 className="font-display text-3xl md:text-4xl font-semibold tracking-tight text-graphite mb-4">
+            <h1 className="font-sans text-3xl md:text-4xl font-semibold tracking-tight text-graphite mb-4">
               Privacy Policy
             </h1>
             <p className="text-base leading-relaxed text-slate-text">
@@ -63,7 +63,7 @@ export default function PrivacyPolicyPage() {
 
           <div className="space-y-8 text-[15px] leading-relaxed text-slate-text">
             <section>
-              <h2 className="font-display text-xl font-semibold text-graphite mb-2.5">
+              <h2 className="font-sans text-xl font-semibold text-graphite mb-2.5">
                 1. Information You Provide Voluntarily
               </h2>
               <p className="mb-3">
@@ -83,7 +83,7 @@ export default function PrivacyPolicyPage() {
             </section>
 
             <section>
-              <h2 className="font-display text-xl font-semibold text-graphite mb-2.5">
+              <h2 className="font-sans text-xl font-semibold text-graphite mb-2.5">
                 2. PII-Free Analytics &amp; Measurement
               </h2>
               <p>
@@ -98,7 +98,7 @@ export default function PrivacyPolicyPage() {
             </section>
 
             <section>
-              <h2 className="font-display text-xl font-semibold text-graphite mb-2.5">
+              <h2 className="font-sans text-xl font-semibold text-graphite mb-2.5">
                 3. WhatsApp Quotation Summaries &amp; Inquiry Delivery
               </h2>
               <p className="mb-3">
@@ -118,7 +118,7 @@ export default function PrivacyPolicyPage() {
             </section>
 
             <section>
-              <h2 className="font-display text-xl font-semibold text-graphite mb-2.5">
+              <h2 className="font-sans text-xl font-semibold text-graphite mb-2.5">
                 4. Purpose, Sharing &amp; Retention
               </h2>
               <p>
@@ -132,7 +132,7 @@ export default function PrivacyPolicyPage() {
             </section>
 
             <section>
-              <h2 className="font-display text-xl font-semibold text-graphite mb-2.5">
+              <h2 className="font-sans text-xl font-semibold text-graphite mb-2.5">
                 5. Your Rights &amp; Contact Information
               </h2>
               <p className="mb-3">
