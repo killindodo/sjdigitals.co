@@ -4,7 +4,8 @@ import { Navbar } from "@/components/navigation/Navbar";
 import { Footer } from "@/components/navigation/Footer";
 import { HeroSection } from "@/components/hero/HeroSection";
 import { ScrollShowcase } from "@/components/services/ScrollShowcase";
-import { Phase4Landmarks } from "@/components/sections/Phase4Landmarks";
+import { StudioConfiguratorSection } from "@/components/configurator/StudioConfiguratorSection";
+import { VideoGrid } from "@/components/portfolio/VideoGrid";
 
 export default function HomePage() {
   return (
@@ -16,7 +17,8 @@ export default function HomePage() {
         <main className="relative z-20 flex-1">
           <HeroSection />
           <ScrollShowcase />
-          <Phase4Landmarks />
+          <StudioConfiguratorSection />
+          <VideoGrid />
         </main>
 
         <Footer />

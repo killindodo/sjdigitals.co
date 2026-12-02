@@ -39,6 +39,7 @@ export interface StudioRuntimeContextValue {
   isGpuPaused: boolean;
   reducedMotion: boolean;
   setGpuPaused: (sourceId: string, paused: boolean) => void;
+  setScrollLocked: (locked: boolean) => void;
   scrollToTarget: (target: string | number) => void;
 }
 
@@ -192,6 +193,22 @@ export function StudioRuntimeProvider({ children }: { children: ReactNode }) {
     [reducedMotion],
   );
 
+  const setScrollLocked = useCallback((locked: boolean) => {
+    const lenis = lenisRef.current;
+    if (locked) {
+      lenis?.stop();
+      if (typeof document !== "undefined") {
+        document.documentElement.style.overflow = "hidden";
+      }
+      return;
+    }
+
+    lenis?.start();
+    if (typeof document !== "undefined") {
+      document.documentElement.style.overflow = "";
+    }
+  }, []);
+
   return (
     <StudioRuntimeContext.Provider
       value={{
@@ -200,6 +217,7 @@ export function StudioRuntimeProvider({ children }: { children: ReactNode }) {
         isGpuPaused,
         reducedMotion,
         setGpuPaused,
+        setScrollLocked,
         scrollToTarget,
       }}
     >

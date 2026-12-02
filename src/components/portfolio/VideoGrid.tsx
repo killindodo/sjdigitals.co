@@ -1,0 +1,898 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Calendar,
+  Check,
+  Film,
+  Globe,
+  Layers,
+  LayoutGrid,
+  Lock,
+  MailOpen,
+  MapPin,
+  MessageCircle,
+  Nfc,
+  Pause,
+  PenTool,
+  Play,
+  QrCode,
+  Star,
+  TrendingUp,
+} from "lucide-react";
+import {
+  featuredItems,
+  videoItems,
+  type PortfolioItem,
+  type PortfolioShowcaseItem,
+  type PortfolioVideoItem,
+} from "@/data/portfolio";
+import { PRODUCT_FAMILY_BY_ID, type ProductFamilyId } from "@/data/services";
+import { trackStudioEvent } from "@/lib/analytics";
+import { buildWhatsAppInquiryUrl, formatInr } from "@/lib/quotation";
+import { useStudioRuntime } from "@/components/motion/StudioRuntimeProvider";
+
+export type PortfolioFilterKey =
+  | "all"
+  | "web-menus"
+  | "brand-3d"
+  | "nfc-invites"
+  | "local-growth";
+
+export interface VideoGridProps {
+  /** Optional callback to pre-select the corresponding studio station in StudioFloorMap. */
+  readonly onSelectStation?: (familyId: ProductFamilyId) => void;
+}
+
+interface FilterOption {
+  readonly key: PortfolioFilterKey;
+  readonly label: string;
+  readonly matches: (familyId: ProductFamilyId) => boolean;
+}
+
+const PORTFOLIO_FILTERS: readonly FilterOption[] = [
+  {
+    key: "all",
+    label: "All Work",
+    matches: () => true,
+  },
+  {
+    key: "web-menus",
+    label: "Web & Menus",
+    matches: (familyId) => familyId === "web-digital-menus",
+  },
+  {
+    key: "brand-3d",
+    label: "Brand & 3D",
+    matches: (familyId) => familyId === "brand-print-identity",
+  },
+  {
+    key: "nfc-invites",
+    label: "NFC & Invites",
+    matches: (familyId) =>
+      familyId === "nfc-smart-cards" || familyId === "digital-invites-creatives",
+  },
+  {
+    key: "local-growth",
+    label: "Local Growth",
+    matches: (familyId) => familyId === "local-growth-listings",
+  },
+] as const;
+
+function renderFilterIcon(key: PortfolioFilterKey, isActive: boolean) {
+  const iconClass = `h-4 w-4 shrink-0 ${isActive ? "text-solar" : "text-slate-text"}`;
+  switch (key) {
+    case "all":
+      return <LayoutGrid className={iconClass} aria-hidden="true" />;
+    case "web-menus":
+      return <Globe className={iconClass} aria-hidden="true" />;
+    case "brand-3d":
+      return <PenTool className={iconClass} aria-hidden="true" />;
+    case "nfc-invites":
+      return <Nfc className={iconClass} aria-hidden="true" />;
+    case "local-growth":
+      return <MapPin className={iconClass} aria-hidden="true" />;
+  }
+}
+
+function formatHostname(liveUrl?: string): string {
+  if (!liveUrl) return "suryajyoti.digital";
+  try {
+    const parsed = new URL(liveUrl);
+    const trimmedPath = parsed.pathname.replace(/\/+$/, "");
+    return trimmedPath && trimmedPath !== "/"
+      ? `${parsed.hostname}${trimmedPath}`
+      : parsed.hostname;
+  } catch {
+    return liveUrl;
+  }
+}
+
+function trackPortfolioView(item: PortfolioItem) {
+  trackStudioEvent("portfolio_item_view", {
+    portfolio_id: item.id,
+    service_category: item.familyId,
+  });
+}
+
+interface PortfolioVideoCardProps {
+  readonly item: PortfolioVideoItem;
+  readonly reducedMotion: boolean;
+  readonly onScopeStation: (item: PortfolioItem) => void;
+}
+
+function PortfolioVideoCard({
+  item,
+  reducedMotion,
+  onScopeStation,
+}: PortfolioVideoCardProps) {
+  const frameRef = useRef<HTMLDivElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  const [isIntersecting, setIsIntersecting] = useState(false);
+  const [playIntent, setPlayIntent] = useState<"auto" | "playing" | "paused">("auto");
+  const [isPlaying, setIsPlaying] = useState(false);
+
+  const station = PRODUCT_FAMILY_BY_ID[item.familyId];
+
+  useEffect(() => {
+    const target = frameRef.current;
+    const videoEl = videoRef.current;
+    if (!target) {
+      return;
+    }
+    if (typeof IntersectionObserver === "undefined") {
+      Promise.resolve().then(() => setIsIntersecting(true));
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        const inView = Boolean(entry?.isIntersecting);
+        setIsIntersecting(inView);
+        if (!inView && reducedMotion) {
+          setPlayIntent((prev) => (prev === "playing" ? "auto" : prev));
+        }
+      },
+      { threshold: 0.35 },
+    );
+
+    observer.observe(target);
+    return () => {
+      observer.disconnect();
+      videoEl?.pause();
+    };
+  }, [reducedMotion]);
+
+  useEffect(() => {
+    const videoEl = videoRef.current;
+    if (!videoEl) return;
+
+    const shouldPlay =
+      isIntersecting &&
+      (playIntent === "playing" || (playIntent === "auto" && !reducedMotion));
+
+    if (shouldPlay) {
+      videoEl.muted = true;
+      const playPromise = videoEl.play();
+      if (playPromise !== undefined) {
+        playPromise.catch(() => {
+          setIsPlaying(false);
+        });
+      }
+    } else {
+      videoEl.pause();
+    }
+  }, [isIntersecting, playIntent, reducedMotion]);
+
+  const handleTogglePlay = () => {
+    const videoEl = videoRef.current;
+    if (!videoEl) return;
+
+    if (!videoEl.paused) {
+      setPlayIntent("paused");
+      videoEl.pause();
+      return;
+    }
+
+    setPlayIntent("playing");
+    videoEl.muted = true;
+    const playPromise = videoEl.play();
+    if (playPromise !== undefined) {
+      playPromise.catch(() => {
+        setIsPlaying(false);
+      });
+    }
+    trackPortfolioView(item);
+  };
+
+  const statusLabel = isPlaying
+    ? "PLAYING // LOOP"
+    : reducedMotion && playIntent === "auto"
+      ? "POSTER // REDUCED MOTION"
+      : "PAUSED // POSTER";
+
+  return (
+    <article className="glass-surface prismatic-border-hover rounded-2xl overflow-hidden shadow-xs flex flex-col justify-between">
+      <div>
+        <div
+          ref={frameRef}
+          className="relative aspect-video w-full overflow-hidden bg-[#ECE6DA] border-b border-graphite/[0.08]"
+        >
+          <video
+            ref={videoRef}
+            muted
+            playsInline
+            loop
+            preload="metadata"
+            poster={item.poster}
+            aria-label={`${item.title} motion showcase`}
+            onPlay={() => setIsPlaying(true)}
+            onPause={() => setIsPlaying(false)}
+            className="h-full w-full object-cover"
+          >
+            <source src={item.videoSrc} type="video/mp4" />
+            {item.fallbackVideoSrc ? (
+              <source src={item.fallbackVideoSrc} type="video/mp4" />
+            ) : null}
+          </video>
+
+          <div className="pointer-events-none absolute inset-x-3 top-3 flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-graphite/15 bg-pearl/92 backdrop-blur-md px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-graphite shadow-2xs">
+              <span
+                className={`inline-block h-1.5 w-1.5 rounded-full ${
+                  isPlaying ? "bg-solar" : "bg-graphite/35"
+                }`}
+                aria-hidden="true"
+              />
+              <span>{statusLabel}</span>
+            </span>
+
+            <span className="inline-flex items-center gap-1 rounded-full border border-graphite/15 bg-pearl/92 backdrop-blur-md px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-slate-text shadow-2xs">
+              <Film className="h-3 w-3 text-solar" aria-hidden="true" />
+              <span>{station.stationCode}</span>
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleTogglePlay}
+            aria-pressed={isPlaying}
+            aria-label={isPlaying ? `Pause ${item.title}` : `Play ${item.title}`}
+            className="absolute bottom-3 right-3 inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-xl border border-white/15 bg-graphite/90 px-3.5 py-2 font-mono text-xs uppercase tracking-[0.12em] text-pearl shadow-md backdrop-blur-md transition-colors hover:bg-graphite cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+          >
+            {isPlaying ? (
+              <>
+                <Pause className="h-4 w-4 text-solar shrink-0" aria-hidden="true" />
+                <span>Pause</span>
+              </>
+            ) : (
+              <>
+                <Play className="h-4 w-4 text-solar shrink-0" aria-hidden="true" />
+                <span>Play</span>
+              </>
+            )}
+          </button>
+        </div>
+
+        <div className="p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-slate-text">
+              {item.category}
+            </span>
+            <span className="rounded-md border border-solar/25 bg-solar/10 px-2 py-0.5 font-mono text-[11px] text-amber-800">
+              Motion Master
+            </span>
+          </div>
+
+          <h3 className="font-display text-xl font-semibold tracking-tight text-graphite">
+            {item.title}
+          </h3>
+          <p className="mt-2 text-sm leading-relaxed text-slate-text">{item.summary}</p>
+
+          <ul className="mt-4 flex flex-wrap gap-1.5" aria-label={`${item.title} highlights`}>
+            {item.highlights.map((highlight) => (
+              <li
+                key={highlight}
+                className="inline-flex items-center gap-1 rounded-lg border border-graphite/10 bg-white/80 px-2.5 py-1 font-mono text-[11px] text-graphite"
+              >
+                <Check className="h-3 w-3 text-solar shrink-0" aria-hidden="true" />
+                <span>{highlight}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-graphite/[0.08] px-5 py-4 sm:px-6">
+        <span className="font-mono text-xs text-slate-text">
+          {`${station.title} // From ${formatInr(station.startingPriceInr)}`}
+        </span>
+
+        <button
+          type="button"
+          onClick={() => onScopeStation(item)}
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-graphite px-4 py-2 text-xs sm:text-sm font-medium text-pearl shadow-xs transition-colors hover:bg-graphite/90 prismatic-border-hover cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+        >
+          <span>Scope Brand &amp; 3D</span>
+          <ArrowRight className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
+        </button>
+      </div>
+    </article>
+  );
+}
+
+function WebDeploymentSchematic({ item }: { readonly item: PortfolioShowcaseItem }) {
+  const displayHost = formatHostname(item.liveUrl);
+
+  return (
+    <div className="relative h-44 w-full overflow-hidden border-b border-graphite/[0.08] bg-gradient-to-br from-[#F7F7F5] via-[#F0EFEA] to-[#E9E7E0] p-4">
+      <div
+        className="pointer-events-none absolute inset-0 opacity-45"
+        style={{
+          backgroundImage:
+            "radial-gradient(rgba(17, 19, 24, 0.12) 1px, transparent 1px)",
+          backgroundSize: "16px 16px",
+        }}
+        aria-hidden="true"
+      />
+
+      <div className="relative mx-auto flex h-full max-w-[340px] flex-col overflow-hidden rounded-xl border border-graphite/15 bg-white/92 shadow-sm">
+        {/* Browser top chrome */}
+        <div className="flex items-center justify-between gap-2 border-b border-graphite/10 bg-pearl/90 px-3 py-2">
+          <div className="flex items-center gap-1.5" aria-hidden="true">
+            <span className="h-2 w-2 rounded-full bg-graphite/25" />
+            <span className="h-2 w-2 rounded-full bg-graphite/15" />
+            <span className="h-2 w-2 rounded-full bg-solar/70" />
+          </div>
+          <div className="flex min-w-0 items-center gap-1.5 rounded-md border border-graphite/10 bg-white px-2 py-0.5 font-mono text-[10px] text-graphite">
+            <Lock className="h-2.5 w-2.5 shrink-0 text-solar" aria-hidden="true" />
+            <span className="truncate">{displayHost}</span>
+          </div>
+          <span className="shrink-0 font-mono text-[9px] uppercase tracking-[0.14em] text-amber-800">
+            LIVE
+          </span>
+        </div>
+
+        {/* Architectural layout wireframe */}
+        <div className="flex flex-1 flex-col justify-between p-3" aria-hidden="true">
+          <div className="flex items-center justify-between gap-2">
+            <div className="space-y-1.5 flex-1">
+              <div className="h-2 w-16 rounded-full bg-solar/60" />
+              <div className="h-3 w-4/5 rounded-md bg-graphite/85" />
+              <div className="h-2 w-3/5 rounded-md bg-graphite/20" />
+            </div>
+            <div className="h-10 w-12 shrink-0 rounded-lg border border-graphite/12 bg-pearl flex items-center justify-center">
+              <Globe className="h-4 w-4 text-solar" />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2 pt-2">
+            <div className="h-7 rounded-md border border-graphite/10 bg-pearl/80" />
+            <div className="h-7 rounded-md border border-graphite/10 bg-pearl/80" />
+            <div className="h-7 rounded-md border border-solar/25 bg-solar/10" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ShowcaseArchitecturalPreview({ item }: { readonly item: PortfolioShowcaseItem }) {
+  if (item.id === "smart-nfc-visiting-card") {
+    return (
+      <div className="relative h-44 w-full overflow-hidden border-b border-graphite/[0.08] bg-gradient-to-br from-[#F7F7F5] to-[#EAE8E1] p-4 flex items-center justify-center">
+        <div
+          className="pointer-events-none absolute inset-0 opacity-45"
+          style={{
+            backgroundImage:
+              "linear-gradient(to right, rgba(17,19,24,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(17,19,24,0.06) 1px, transparent 1px)",
+            backgroundSize: "20px 20px",
+          }}
+          aria-hidden="true"
+        />
+        <div className="relative flex h-28 w-52 flex-col justify-between rounded-xl border border-white/15 bg-graphite p-3.5 text-pearl shadow-lg">
+          <div className="flex items-center justify-between">
+            <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-pearl/70">
+              CR80 // NFC HARDWARE
+            </span>
+            <Nfc className="h-4 w-4 text-solar" aria-hidden="true" />
+          </div>
+          <div className="flex items-end justify-between">
+            <div>
+              <div className="h-1.5 w-16 rounded-full bg-pearl/85 mb-1.5" />
+              <div className="h-1 w-10 rounded-full bg-pearl/35" />
+            </div>
+            <svg
+              width="36"
+              height="24"
+              viewBox="0 0 36 24"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M12 18C15.5 14.5 20.5 14.5 24 18"
+                stroke="#D97706"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
+              <path
+                d="M8 14C13.5 8.5 22.5 8.5 28 14"
+                stroke="#F59E0B"
+                strokeOpacity="0.7"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
+              <path
+                d="M4 10C11.8 2.5 24.2 2.5 32 10"
+                stroke="#F7F7F5"
+                strokeOpacity="0.35"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
+            </svg>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (item.id === "royal-whatsapp-wedding-invite") {
+    return (
+      <div className="relative h-44 w-full overflow-hidden border-b border-graphite/[0.08] bg-gradient-to-br from-[#FAF6EE] to-[#EFE6D4] p-4 flex items-center justify-center">
+        <div className="relative flex h-32 w-56 flex-col items-center justify-between rounded-xl border border-solar/35 bg-white/90 px-4 py-3 shadow-sm">
+          <div
+            className="pointer-events-none absolute inset-1.5 rounded-lg border border-solar/20"
+            aria-hidden="true"
+          />
+          <div className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.16em] text-amber-800">
+            <MailOpen className="h-3 w-3 text-solar" aria-hidden="true" />
+            <span>WHATSAPP DIGITAL INVITE</span>
+          </div>
+
+          <div className="flex flex-col items-center gap-1" aria-hidden="true">
+            <div className="h-2.5 w-28 rounded-full bg-graphite/80" />
+            <div className="h-1.5 w-20 rounded-full bg-solar/50" />
+          </div>
+
+          <div className="flex items-center gap-2 font-mono text-[9px] text-graphite">
+            <span className="inline-flex items-center gap-1 rounded-md border border-graphite/10 bg-pearl px-2 py-0.5">
+              <Calendar className="h-2.5 w-2.5 text-solar" aria-hidden="true" />
+              <span>RSVP</span>
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-md border border-graphite/10 bg-pearl px-2 py-0.5">
+              <MapPin className="h-2.5 w-2.5 text-solar" aria-hidden="true" />
+              <span>VENUE PIN</span>
+            </span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (item.id === "google-business-profile-domination") {
+    return (
+      <div className="relative h-44 w-full overflow-hidden border-b border-graphite/[0.08] bg-gradient-to-br from-[#F7F7F5] to-[#E8ECEF] p-4 flex items-center justify-center">
+        <div className="relative flex h-32 w-full max-w-[300px] flex-col justify-between rounded-xl border border-graphite/12 bg-white/92 p-3.5 shadow-sm">
+          <div className="flex items-center justify-between gap-2">
+            <div className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-graphite">
+              <MapPin className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
+              <span>GOOGLE MAPS PACK</span>
+            </div>
+            <div className="flex items-center gap-0.5" aria-hidden="true">
+              {[0, 1, 2, 3, 4].map((index) => (
+                <Star
+                  key={index}
+                  className="h-3 w-3 fill-solar text-solar"
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1.5" aria-hidden="true">
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-[10px] font-semibold text-amber-800">#01</span>
+              <div className="h-2 flex-1 rounded-full bg-solar/80" />
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-[10px] text-slate-text">#02</span>
+              <div className="h-2 w-3/4 rounded-full bg-graphite/20" />
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-[10px] text-slate-text">#03</span>
+              <div className="h-2 w-1/2 rounded-full bg-graphite/12" />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.14em] text-slate-text">
+            <span>CITATIONS // REVIEWS</span>
+            <TrendingUp className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative h-44 w-full overflow-hidden border-b border-graphite/[0.08] bg-gradient-to-br from-[#F7F7F5] to-[#ECEAE3] p-4 flex items-center justify-center">
+      <div className="relative flex h-32 w-full max-w-[290px] items-center gap-3.5 rounded-xl border border-graphite/12 bg-white/92 p-3.5 shadow-sm">
+        <div className="flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-lg border border-graphite/15 bg-pearl">
+          <QrCode className="h-10 w-10 text-graphite" aria-hidden="true" />
+          <span className="mt-1 font-mono text-[8px] uppercase tracking-[0.16em] text-amber-800">
+            SCAN MENU
+          </span>
+        </div>
+
+        <div className="flex flex-1 flex-col justify-between h-20 py-0.5" aria-hidden="true">
+          <div className="flex items-center justify-between">
+            <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-slate-text">
+              ACRYLIC STANDEE
+            </span>
+            <span className="h-1.5 w-1.5 rounded-full bg-solar" />
+          </div>
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="h-1.5 w-16 rounded-full bg-graphite/80" />
+              <div className="h-1.5 w-6 rounded-full bg-solar/70" />
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="h-1.5 w-20 rounded-full bg-graphite/35" />
+              <div className="h-1.5 w-6 rounded-full bg-graphite/20" />
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="h-1.5 w-14 rounded-full bg-graphite/35" />
+              <div className="h-1.5 w-6 rounded-full bg-graphite/20" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface FeaturedPortfolioCardProps {
+  readonly item: PortfolioShowcaseItem;
+  readonly spanClassName: string;
+  readonly onScopeStation: (item: PortfolioItem) => void;
+}
+
+function FeaturedPortfolioCard({
+  item,
+  spanClassName,
+  onScopeStation,
+}: FeaturedPortfolioCardProps) {
+  const [imgSrc, setImgSrc] = useState(
+    item.imageSrc ?? "/media/fulllogo-with-bg.webp",
+  );
+  const station = PRODUCT_FAMILY_BY_ID[item.familyId];
+
+  const inquiryHref = buildWhatsAppInquiryUrl(
+    { stationIds: [item.familyId] },
+    { note: `Portfolio reference: ${item.title}` },
+  );
+
+  return (
+    <article
+      className={`glass-surface prismatic-border-hover rounded-2xl overflow-hidden shadow-xs flex flex-col justify-between ${spanClassName}`}
+    >
+      <div>
+        {item.mediaType === "image" ? (
+          <div className="relative aspect-[16/8] sm:aspect-[21/9] max-h-[340px] w-full overflow-hidden border-b border-graphite/[0.08] bg-[#F5EFE6]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={imgSrc}
+              onError={() => {
+                if (item.fallbackImageSrc && imgSrc !== item.fallbackImageSrc) {
+                  setImgSrc(item.fallbackImageSrc);
+                }
+              }}
+              alt={`${item.title} — ${item.category} by Suryajyoti Digitals`}
+              width={1600}
+              height={666}
+              loading="lazy"
+              decoding="async"
+              className="h-full w-full object-contain object-center"
+            />
+            <span className="pointer-events-none absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full border border-graphite/15 bg-pearl/92 backdrop-blur-md px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-graphite shadow-2xs">
+              <PenTool className="h-3 w-3 text-solar" aria-hidden="true" />
+              <span>{`${station.stationCode} // Vector & Print Master`}</span>
+            </span>
+          </div>
+        ) : item.mediaType === "web" ? (
+          <WebDeploymentSchematic item={item} />
+        ) : (
+          <ShowcaseArchitecturalPreview item={item} />
+        )}
+
+        <div className="p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-slate-text">
+              {item.category}
+            </span>
+            <span className="rounded-md border border-graphite/12 bg-graphite/[0.05] px-2 py-0.5 font-mono text-[11px] text-graphite">
+              {station.stationCode}
+            </span>
+          </div>
+
+          <h3 className="font-display text-lg sm:text-xl font-semibold tracking-tight text-graphite">
+            {item.title}
+          </h3>
+          <p className="mt-2 text-sm leading-relaxed text-slate-text">{item.summary}</p>
+
+          <ul className="mt-4 flex flex-wrap gap-1.5" aria-label={`${item.title} highlights`}>
+            {item.highlights.map((highlight) => (
+              <li
+                key={highlight}
+                className="inline-flex items-center gap-1 rounded-lg border border-graphite/10 bg-white/80 px-2.5 py-1 font-mono text-[11px] text-graphite"
+              >
+                <Check className="h-3 w-3 text-solar shrink-0" aria-hidden="true" />
+                <span>{highlight}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-graphite/[0.08] px-5 py-4 sm:px-6">
+        {item.mediaType === "web" && item.liveUrl ? (
+          <>
+            <a
+              href={item.liveUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => trackPortfolioView(item)}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-graphite px-4 py-2 text-xs sm:text-sm font-medium text-pearl shadow-xs transition-colors hover:bg-graphite/90 prismatic-border-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+            >
+              <span>Visit Live Build</span>
+              <ArrowUpRight className="h-4 w-4 text-solar" aria-hidden="true" />
+            </a>
+
+            <button
+              type="button"
+              onClick={() => onScopeStation(item)}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-graphite/15 bg-white/85 px-3.5 py-2 text-xs sm:text-sm font-medium text-graphite transition-colors hover:bg-white cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+            >
+              <span>Quote Similar</span>
+              <ArrowRight className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={() => onScopeStation(item)}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-graphite px-4 py-2 text-xs sm:text-sm font-medium text-pearl shadow-xs transition-colors hover:bg-graphite/90 prismatic-border-hover cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+            >
+              <span>Configure in Studio Map</span>
+              <ArrowRight className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
+            </button>
+
+            <a
+              href={inquiryHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => trackPortfolioView(item)}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-graphite/15 bg-white/85 px-3.5 py-2 text-xs sm:text-sm font-medium text-graphite transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+            >
+              <MessageCircle className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
+              <span>Inquire</span>
+            </a>
+          </>
+        )}
+      </div>
+    </article>
+  );
+}
+
+export function VideoGrid({ onSelectStation }: VideoGridProps = {}) {
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const { isGpuPaused, reducedMotion, setGpuPaused, scrollToTarget } =
+    useStudioRuntime();
+  const [activeFilter, setActiveFilter] = useState<PortfolioFilterKey>("all");
+
+  useEffect(() => {
+    const target = sectionRef.current;
+    if (!target || typeof IntersectionObserver === "undefined") {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        setGpuPaused("video-grid", Boolean(entry?.isIntersecting));
+      },
+      { threshold: 0.08 },
+    );
+
+    observer.observe(target);
+    return () => {
+      observer.disconnect();
+      setGpuPaused("video-grid", false);
+    };
+  }, [setGpuPaused]);
+
+  const activeFilterOption = useMemo(
+    () =>
+      PORTFOLIO_FILTERS.find((option) => option.key === activeFilter) ??
+      PORTFOLIO_FILTERS[0],
+    [activeFilter],
+  );
+
+  const filteredVideos = useMemo(
+    () => videoItems.filter((item) => activeFilterOption.matches(item.familyId)),
+    [activeFilterOption],
+  );
+
+  const filteredFeatured = useMemo(
+    () => featuredItems.filter((item) => activeFilterOption.matches(item.familyId)),
+    [activeFilterOption],
+  );
+
+  const filterCounts = useMemo(() => {
+    const counts: Record<PortfolioFilterKey, number> = {
+      all: videoItems.length + featuredItems.length,
+      "web-menus": 0,
+      "brand-3d": 0,
+      "nfc-invites": 0,
+      "local-growth": 0,
+    };
+
+    for (const option of PORTFOLIO_FILTERS) {
+      if (option.key === "all") continue;
+      counts[option.key] =
+        videoItems.filter((item) => option.matches(item.familyId)).length +
+        featuredItems.filter((item) => option.matches(item.familyId)).length;
+    }
+    return counts;
+  }, []);
+
+  const handleScopeStation = (item: PortfolioItem) => {
+    trackPortfolioView(item);
+    onSelectStation?.(item.familyId);
+    scrollToTarget("#studio-map");
+  };
+
+  const featuredGridClassName =
+    filteredFeatured.length === 1
+      ? "grid grid-cols-1 gap-5"
+      : filteredFeatured.length === 2 || filteredFeatured.length === 4
+        ? "grid grid-cols-1 gap-5 md:grid-cols-2"
+        : "grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3";
+
+  return (
+    <section
+      id="selected-work"
+      ref={sectionRef}
+      className="relative z-20 scroll-mt-20 border-t border-graphite/10 bg-pearl py-16 md:py-24 pointer-events-auto"
+    >
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10">
+        {/* Section header + GPU Auto-Pause status pill */}
+        <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between mb-8 md:mb-10">
+          <div className="max-w-2xl">
+            <div className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.16em] text-slate-text mb-2.5">
+              <Layers className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
+              <span>Selected Work // Shipped Deployments &amp; Motion Assets</span>
+            </div>
+            <h2 className="font-display text-3xl md:text-4xl font-semibold tracking-tight text-graphite">
+              Verified Production Websites, Hardware &amp; Brand Systems.
+            </h2>
+            <p className="mt-2.5 text-base leading-relaxed text-slate-text">
+              Explore live client builds, 3D motion masters, and hardware showcases. Motion
+              reels play only in view while automatically pausing background 3D rendering.
+            </p>
+          </div>
+
+          <div
+            className="inline-flex shrink-0 items-center gap-2 self-start rounded-full border border-graphite/12 bg-white/85 px-3.5 py-2 font-mono text-[11px] uppercase tracking-[0.14em] text-slate-text shadow-2xs"
+            aria-live="polite"
+          >
+            <span
+              className={`inline-block h-2 w-2 rounded-full ${
+                isGpuPaused ? "bg-solar" : "bg-graphite/35"
+              }`}
+              aria-hidden="true"
+            />
+            <span>
+              {isGpuPaused ? "3D Stage Auto-Paused // Media Focus" : "3D Stage Ready"}
+            </span>
+          </div>
+        </div>
+
+        {/* Discipline Filter Bar (min-h-[44px] accessible touch targets, zero emojis) */}
+        <div
+          role="group"
+          aria-label="Filter portfolio work by discipline"
+          className="mb-8 flex flex-wrap items-center gap-2.5"
+        >
+          {PORTFOLIO_FILTERS.map((filter) => {
+            const isActive = activeFilter === filter.key;
+            return (
+              <button
+                key={filter.key}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => setActiveFilter(filter.key)}
+                className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite ${
+                  isActive
+                    ? "border-graphite bg-graphite text-pearl shadow-sm"
+                    : "glass-surface border-graphite/12 text-graphite hover:bg-white/95 prismatic-border-hover"
+                }`}
+              >
+                {renderFilterIcon(filter.key, isActive)}
+                <span>{filter.label}</span>
+                <span
+                  className={`rounded-md px-1.5 py-0.5 font-mono text-[11px] ${
+                    isActive
+                      ? "bg-pearl/15 text-pearl"
+                      : "bg-graphite/[0.06] text-slate-text"
+                  }`}
+                >
+                  {filterCounts[filter.key]}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Motion Master Video Cards */}
+        {filteredVideos.length > 0 ? (
+          <div className="mb-8">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <p className="font-mono text-xs uppercase tracking-[0.16em] text-slate-text">
+                3D Motion &amp; Emblem Reels
+              </p>
+              <span className="font-mono text-[11px] text-slate-text">
+                {reducedMotion
+                  ? "Reduced Motion Active // Manual Playback"
+                  : "Viewport-Gated Playback"}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              {filteredVideos.map((videoItem) => (
+                <PortfolioVideoCard
+                  key={videoItem.id}
+                  item={videoItem}
+                  reducedMotion={reducedMotion}
+                  onScopeStation={handleScopeStation}
+                />
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        {/* Featured Image, Live Web Deployments & Showcase Cards */}
+        {filteredFeatured.length > 0 ? (
+          <div>
+            {filteredVideos.length > 0 ? (
+              <p className="mb-4 font-mono text-xs uppercase tracking-[0.16em] text-slate-text">
+                Shipped Websites, Brand Identity &amp; Studio Showcases
+              </p>
+            ) : null}
+
+            <div className={featuredGridClassName}>
+              {filteredFeatured.map((showcaseItem) => {
+                const spanClassName =
+                  showcaseItem.mediaType === "image" && filteredFeatured.length > 2
+                    ? "md:col-span-2"
+                    : "";
+
+                return (
+                  <FeaturedPortfolioCard
+                    key={showcaseItem.id}
+                    item={showcaseItem}
+                    spanClassName={spanClassName}
+                    onScopeStation={handleScopeStation}
+                  />
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </section>
+  );
+}

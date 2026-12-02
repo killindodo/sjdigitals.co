@@ -1,0 +1,292 @@
+"use client";
+
+import { useCallback, useMemo, useState } from "react";
+import { Compass } from "lucide-react";
+import { PRODUCT_FAMILIES } from "@/data/services";
+import type { PricingTier, ProductFamilyId } from "@/data/services";
+import { getAddonById } from "@/data/pricing";
+import { buildWhatsAppInquiryUrl, calculateQuotation } from "@/lib/quotation";
+import { trackStudioEvent } from "@/lib/analytics";
+import { StudioFloorMap } from "@/components/configurator/StudioFloorMap";
+import {
+  EstimateDock,
+  resolveAnonymousQuoteBand,
+} from "@/components/configurator/EstimateDock";
+import { InquiryModal } from "@/components/contact/InquiryModal";
+
+const DEFAULT_TIER_BY_FAMILY: Partial<Record<ProductFamilyId, string>> = Object.fromEntries(
+  PRODUCT_FAMILIES.map((family) => {
+    const defaultTier = family.tiers.find((tier) => tier.isDefault) ?? family.tiers[0];
+    return [family.id, defaultTier.id];
+  })
+);
+
+function sortStationIdsCanonically(ids: readonly ProductFamilyId[]): ProductFamilyId[] {
+  const activeSet = new Set<ProductFamilyId>(ids);
+  return PRODUCT_FAMILIES.filter((family) => activeSet.has(family.id)).map(
+    (family) => family.id
+  );
+}
+
+function pickActiveTierSelections(
+  stationIds: readonly ProductFamilyId[],
+  tierByFamily: Partial<Record<ProductFamilyId, string>>
+): Partial<Record<ProductFamilyId, string>> {
+  const result: Partial<Record<ProductFamilyId, string>> = {};
+  for (const stationId of stationIds) {
+    const tierId = tierByFamily[stationId];
+    if (tierId) {
+      result[stationId] = tierId;
+    }
+  }
+  return result;
+}
+
+export function StudioConfiguratorSection() {
+  const [selectedStationIds, setSelectedStationIds] = useState<ProductFamilyId[]>([]);
+  const [selectedTierByFamily, setSelectedTierByFamily] = useState<
+    Partial<Record<ProductFamilyId, string>>
+  >(() => ({ ...DEFAULT_TIER_BY_FAMILY }));
+  const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([]);
+  const [inspectedStationId, setInspectedStationId] =
+    useState<ProductFamilyId>("web-digital-menus");
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
+  const activeTierSelections = useMemo(
+    () => pickActiveTierSelections(selectedStationIds, selectedTierByFamily),
+    [selectedStationIds, selectedTierByFamily]
+  );
+
+  const quotation = useMemo(
+    () =>
+      calculateQuotation({
+        stationIds: selectedStationIds,
+        tierSelections: activeTierSelections,
+        addonIds: selectedAddonIds,
+      }),
+    [selectedStationIds, activeTierSelections, selectedAddonIds]
+  );
+
+  const whatsappUrl = useMemo(
+    () =>
+      buildWhatsAppInquiryUrl({
+        stationIds: selectedStationIds,
+        tierSelections: activeTierSelections,
+        addonIds: selectedAddonIds,
+      }),
+    [selectedStationIds, activeTierSelections, selectedAddonIds]
+  );
+
+  const handleToggleStation = useCallback(
+    (familyId: ProductFamilyId) => {
+      setInspectedStationId(familyId);
+
+      const alreadySelected = selectedStationIds.includes(familyId);
+      const nextStationIds = alreadySelected
+        ? selectedStationIds.filter((id) => id !== familyId)
+        : sortStationIdsCanonically([...selectedStationIds, familyId]);
+
+      setSelectedStationIds(nextStationIds);
+
+      const nextQuote = calculateQuotation({
+        stationIds: nextStationIds,
+        tierSelections: pickActiveTierSelections(nextStationIds, selectedTierByFamily),
+        addonIds: selectedAddonIds,
+      });
+
+      trackStudioEvent("studio_station_select", {
+        station_id: familyId,
+        tier_id: selectedTierByFamily[familyId],
+        station_count: nextStationIds.length,
+        quote_band: resolveAnonymousQuoteBand(nextQuote),
+      });
+    },
+    [selectedAddonIds, selectedStationIds, selectedTierByFamily]
+  );
+
+  const handleInspectStation = useCallback((familyId: ProductFamilyId) => {
+    setInspectedStationId(familyId);
+  }, []);
+
+  const handleSelectTier = useCallback(
+    (familyId: ProductFamilyId, tier: PricingTier) => {
+      const nextTiers: Partial<Record<ProductFamilyId, string>> = {
+        ...selectedTierByFamily,
+        [familyId]: tier.id,
+      };
+      setSelectedTierByFamily(nextTiers);
+
+      const alreadySelected = selectedStationIds.includes(familyId);
+      const nextStationIds = alreadySelected
+        ? selectedStationIds
+        : sortStationIdsCanonically([...selectedStationIds, familyId]);
+
+      if (!alreadySelected) {
+        setSelectedStationIds(nextStationIds);
+      }
+
+      const nextQuote = calculateQuotation({
+        stationIds: nextStationIds,
+        tierSelections: pickActiveTierSelections(nextStationIds, nextTiers),
+        addonIds: selectedAddonIds,
+      });
+
+      trackStudioEvent("studio_tier_select", {
+        station_id: familyId,
+        tier_id: tier.id,
+        billing_cycle: tier.billingCycle,
+        station_count: nextStationIds.length,
+        quote_band: resolveAnonymousQuoteBand(nextQuote),
+      });
+
+      if (!alreadySelected) {
+        trackStudioEvent("studio_station_select", {
+          station_id: familyId,
+          tier_id: tier.id,
+          station_count: nextStationIds.length,
+          quote_band: resolveAnonymousQuoteBand(nextQuote),
+        });
+      }
+    },
+    [selectedAddonIds, selectedStationIds, selectedTierByFamily]
+  );
+
+  const handleToggleAddon = useCallback(
+    (addonId: string) => {
+      const alreadyActive = selectedAddonIds.includes(addonId);
+      const nextAddonIds = alreadyActive
+        ? selectedAddonIds.filter((id) => id !== addonId)
+        : [...selectedAddonIds, addonId];
+
+      setSelectedAddonIds(nextAddonIds);
+
+      const addon = getAddonById(addonId);
+      const nextQuote = calculateQuotation({
+        stationIds: selectedStationIds,
+        tierSelections: activeTierSelections,
+        addonIds: nextAddonIds,
+      });
+
+      trackStudioEvent("studio_addon_toggle", {
+        addon_id: addonId,
+        billing_cycle: addon?.billingCycle,
+        station_count: selectedStationIds.length,
+        quote_band: resolveAnonymousQuoteBand(nextQuote),
+      });
+    },
+    [activeTierSelections, selectedAddonIds, selectedStationIds]
+  );
+
+  const handleRemoveStation = useCallback(
+    (familyId: ProductFamilyId) => {
+      const nextStationIds = selectedStationIds.filter((id) => id !== familyId);
+      setSelectedStationIds(nextStationIds);
+
+      const nextQuote = calculateQuotation({
+        stationIds: nextStationIds,
+        tierSelections: pickActiveTierSelections(nextStationIds, selectedTierByFamily),
+        addonIds: selectedAddonIds,
+      });
+
+      trackStudioEvent("studio_station_select", {
+        station_id: familyId,
+        tier_id: selectedTierByFamily[familyId],
+        station_count: nextStationIds.length,
+        quote_band: resolveAnonymousQuoteBand(nextQuote),
+      });
+    },
+    [selectedAddonIds, selectedStationIds, selectedTierByFamily]
+  );
+
+  const handleRemoveAddon = useCallback(
+    (addonId: string) => {
+      const nextAddonIds = selectedAddonIds.filter((id) => id !== addonId);
+      setSelectedAddonIds(nextAddonIds);
+
+      const addon = getAddonById(addonId);
+      trackStudioEvent("studio_addon_toggle", {
+        addon_id: addonId,
+        billing_cycle: addon?.billingCycle,
+        station_count: selectedStationIds.length,
+      });
+    },
+    [selectedAddonIds, selectedStationIds.length]
+  );
+
+  const handleClearAll = useCallback(() => {
+    setSelectedStationIds([]);
+    setSelectedAddonIds([]);
+  }, []);
+
+  const handleOpenInquiryModal = useCallback(() => {
+    setIsModalOpen(true);
+  }, []);
+
+  const handleCloseInquiryModal = useCallback(() => {
+    setIsModalOpen(false);
+  }, []);
+
+  return (
+    <section
+      id="studio-map"
+      aria-labelledby="studio-map-heading"
+      className="relative z-20 scroll-mt-20 border-t border-graphite/10 bg-pearl/95 backdrop-blur-md py-16 md:py-24 pointer-events-auto"
+    >
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10">
+        {/* Section Header */}
+        <div className="mb-8 md:mb-10 max-w-3xl">
+          <div className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.16em] text-slate-text mb-2.5">
+            <Compass className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
+            <span>STN-01..STN-05 // Interactive Studio Blueprint</span>
+          </div>
+          <h2
+            id="studio-map-heading"
+            className="font-display text-3xl md:text-4xl font-semibold tracking-tight text-graphite"
+          >
+            Select Studio Stations &amp; Build Your Live Estimate.
+          </h2>
+          <p className="mt-2.5 text-base leading-relaxed text-slate-text">
+            Activate any station on the architectural floor plan, customize package tiers including
+            Google Business Profile setup, monthly SEO, or annual plans, and send your itemized scope
+            directly to WhatsApp or our studio team.
+          </p>
+        </div>
+
+        {/* Interactive Blueprint + Station Inspector */}
+        <StudioFloorMap
+          selectedStationIds={selectedStationIds}
+          selectedTierByFamily={selectedTierByFamily}
+          selectedAddonIds={selectedAddonIds}
+          inspectedStationId={inspectedStationId}
+          onToggleStation={handleToggleStation}
+          onInspectStation={handleInspectStation}
+          onSelectTier={handleSelectTier}
+          onToggleAddon={handleToggleAddon}
+        />
+
+        {/* Sticky Estimate Dock */}
+        <EstimateDock
+          quotation={quotation}
+          whatsappUrl={whatsappUrl}
+          selectedStationIds={selectedStationIds}
+          onRemoveStation={handleRemoveStation}
+          onRemoveAddon={handleRemoveAddon}
+          onInspectStation={handleInspectStation}
+          onClearAll={handleClearAll}
+          onOpenInquiryModal={handleOpenInquiryModal}
+        />
+      </div>
+
+      {/* Accessible Inquiry Modal with Lenis Scroll-Lock */}
+      <InquiryModal
+        isOpen={isModalOpen}
+        onClose={handleCloseInquiryModal}
+        selectedStationIds={selectedStationIds}
+        selectedTierByFamily={activeTierSelections}
+        selectedAddonIds={selectedAddonIds}
+        quotation={quotation}
+        whatsappUrl={whatsappUrl}
+      />
+    </section>
+  );
+}
