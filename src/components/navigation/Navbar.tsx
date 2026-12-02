@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState, type MouseEvent } from "react";
+import Image from "next/image";
 import { ArrowUpRight, Menu, X } from "lucide-react";
 import { BRAND_CONFIG } from "@/data/brand";
 import { trackStudioEvent } from "@/lib/analytics";
 import { useStudioRuntime } from "@/components/motion/StudioRuntimeProvider";
-import { SunEmblemMark } from "@/components/navigation/SunEmblemMark";
 
 interface NavLinkItem {
   readonly label: string;
@@ -14,7 +14,7 @@ interface NavLinkItem {
 
 const NAV_LINKS: readonly NavLinkItem[] = [
   { label: "Showcase", href: "#showcase" },
-  { label: "Studio Map", href: "#studio-map" },
+  { label: "Packages", href: "#studio-map" },
   { label: "Selected Work", href: "#selected-work" },
 ] as const;
 
@@ -53,12 +53,16 @@ export function Navbar() {
           onClick={(e) => handleNavJump(e, "#hero")}
           className="inline-flex items-center gap-2.5 rounded-lg py-1 pr-2 text-graphite focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
         >
-          <SunEmblemMark size={26} className="shrink-0" />
+          <Image
+            src="/media/sjlogo.webp"
+            alt={`${BRAND_CONFIG.brandName} logo`}
+            width={800}
+            height={333}
+            priority
+            className="h-8 sm:h-9 w-auto object-contain shrink-0"
+          />
           <span className="font-display text-base sm:text-[17px] font-semibold tracking-tight text-graphite">
             {BRAND_CONFIG.brandName}
-          </span>
-          <span className="hidden lg:inline-flex border-l border-graphite/15 pl-2.5 font-mono text-[10px] uppercase tracking-[0.16em] text-slate-text">
-            Gaya // Studio
           </span>
         </a>
 

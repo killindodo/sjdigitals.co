@@ -152,9 +152,9 @@ describe("Pricing catalog, add-ons, and bundle rules", () => {
 
 describe("Portfolio data & verified media references", () => {
   it("contains video items, image identity system, and verified live showcase entries", () => {
-    assert.equal(PORTFOLIO_ITEMS.length, 10);
+    assert.equal(PORTFOLIO_ITEMS.length, 11);
     assert.equal(videoItems.length, 2);
-    assert.equal(featuredItems.length, 8);
+    assert.equal(featuredItems.length, 9);
     assert.equal(videoItems.length + featuredItems.length, PORTFOLIO_ITEMS.length);
     assert.equal(
       featuredItems.every((item) => ["image", "web", "showcase"].includes(item.mediaType)),
@@ -176,7 +176,8 @@ describe("Portfolio data & verified media references", () => {
     const titles = new Set(PORTFOLIO_ITEMS.map((item) => item.title));
     for (const expectedTitle of [
       "Complete Brand Identity System",
-      "Indian Central School Official Portal",
+      "Indian Central School, Gaya",
+      "Shivshakti Seva Foundation",
       "Chandrawati Enterprises Corporate Hub",
       "Engineering Portfolio",
       "Smart NFC Visiting Card",
@@ -188,17 +189,22 @@ describe("Portfolio data & verified media references", () => {
     }
 
     const schoolPortal = PORTFOLIO_ITEMS.find(
-      (item) => item.title === "Indian Central School Official Portal"
+      (item) => item.title === "Indian Central School, Gaya"
     );
-    assert.equal(
-      schoolPortal?.liveUrl,
-      "https://killind0d0.github.io/indian-central-school/"
+    assert.equal(schoolPortal?.liveUrl, "https://icsgayaji.org");
+    assert.equal(schoolPortal?.imageSrc, "/media/work-icsgayaji.webp");
+
+    const shivshakti = PORTFOLIO_ITEMS.find(
+      (item) => item.title === "Shivshakti Seva Foundation"
     );
+    assert.equal(shivshakti?.liveUrl, "https://shivshaktisevafoundation.in");
+    assert.equal(shivshakti?.imageSrc, "/media/work-shivshakti.webp");
 
     const chandrawati = PORTFOLIO_ITEMS.find(
       (item) => item.title === "Chandrawati Enterprises Corporate Hub"
     );
     assert.equal(chandrawati?.liveUrl, "https://chandrawatienterprises.vercel.app");
+    assert.equal(chandrawati?.imageSrc, "/media/work-chandrawati.webp");
 
     const portfolioSite = PORTFOLIO_ITEMS.find((item) => item.title === "Engineering Portfolio");
     assert.equal(portfolioSite?.liveUrl, "https://killindodo.github.io/portfolio");
@@ -209,6 +215,11 @@ describe("Portfolio data & verified media references", () => {
     assert.equal(fullLogo?.imageSrc, "/media/fulllogo-with-bg.webp");
 
     for (const item of PORTFOLIO_ITEMS) {
+      assert.equal(
+        item.imageSrc?.includes("misefilms") ?? false,
+        false,
+        "Broken 404 misefilms screenshot must not be referenced"
+      );
       for (const pathCandidate of [
         item.imageSrc,
         item.fallbackImageSrc,

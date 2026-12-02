@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -60,17 +61,17 @@ const PORTFOLIO_FILTERS: readonly FilterOption[] = [
   },
   {
     key: "web-menus",
-    label: "Web & Menus",
+    label: "Websites & Menus",
     matches: (familyId) => familyId === "web-digital-menus",
   },
   {
     key: "brand-3d",
-    label: "Brand & 3D",
+    label: "Logos & 3D",
     matches: (familyId) => familyId === "brand-print-identity",
   },
   {
     key: "nfc-invites",
-    label: "NFC & Invites",
+    label: "Smart Cards & Invites",
     matches: (familyId) =>
       familyId === "nfc-smart-cards" || familyId === "digital-invites-creatives",
   },
@@ -101,13 +102,27 @@ function formatHostname(liveUrl?: string): string {
   if (!liveUrl) return "suryajyoti.digital";
   try {
     const parsed = new URL(liveUrl);
+    const hostname = parsed.hostname.replace(/^www\./, "");
     const trimmedPath = parsed.pathname.replace(/\/+$/, "");
-    return trimmedPath && trimmedPath !== "/"
-      ? `${parsed.hostname}${trimmedPath}`
-      : parsed.hostname;
+    return trimmedPath && trimmedPath !== "/" ? `${hostname}${trimmedPath}` : hostname;
   } catch {
     return liveUrl;
   }
+}
+
+function getBalancedGridClassName(
+  count: number,
+  options: { readonly singleMaxWidth?: boolean } = {},
+): string {
+  if (count === 1) {
+    return options.singleMaxWidth
+      ? "grid grid-cols-1 gap-5 max-w-2xl"
+      : "grid grid-cols-1 gap-5";
+  }
+  if (count === 2 || count === 4) {
+    return "grid grid-cols-1 gap-5 md:grid-cols-2";
+  }
+  return "grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3";
 }
 
 function trackPortfolioView(item: PortfolioItem) {
@@ -210,13 +225,13 @@ function PortfolioVideoCard({
   };
 
   const statusLabel = isPlaying
-    ? "PLAYING // LOOP"
+    ? "Playing"
     : reducedMotion && playIntent === "auto"
-      ? "POSTER // REDUCED MOTION"
-      : "PAUSED // POSTER";
+      ? "Paused (Reduced Motion)"
+      : "Paused";
 
   return (
-    <article className="glass-surface prismatic-border-hover rounded-2xl overflow-hidden shadow-xs flex flex-col justify-between">
+    <article className="glass-surface prismatic-border-hover rounded-2xl overflow-hidden shadow-xs flex flex-col justify-between transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-0.5 hover:shadow-md">
       <div>
         <div
           ref={frameRef}
@@ -241,7 +256,7 @@ function PortfolioVideoCard({
           </video>
 
           <div className="pointer-events-none absolute inset-x-3 top-3 flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-graphite/15 bg-pearl/92 backdrop-blur-md px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-graphite shadow-2xs">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-graphite/15 bg-pearl/92 backdrop-blur-md px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-graphite shadow-2xs">
               <span
                 className={`inline-block h-1.5 w-1.5 rounded-full ${
                   isPlaying ? "bg-solar" : "bg-graphite/35"
@@ -251,9 +266,9 @@ function PortfolioVideoCard({
               <span>{statusLabel}</span>
             </span>
 
-            <span className="inline-flex items-center gap-1 rounded-full border border-graphite/15 bg-pearl/92 backdrop-blur-md px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-slate-text shadow-2xs">
+            <span className="inline-flex items-center gap-1 rounded-full border border-graphite/15 bg-pearl/92 backdrop-blur-md px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-slate-text shadow-2xs">
               <Film className="h-3 w-3 text-solar" aria-hidden="true" />
-              <span>{station.stationCode}</span>
+              <span>3D Logo Reel</span>
             </span>
           </div>
 
@@ -284,7 +299,7 @@ function PortfolioVideoCard({
               {item.category}
             </span>
             <span className="rounded-md border border-solar/25 bg-solar/10 px-2 py-0.5 font-mono text-[11px] text-amber-800">
-              Motion Master
+              3D Animation
             </span>
           </div>
 
@@ -309,7 +324,7 @@ function PortfolioVideoCard({
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-graphite/[0.08] px-5 py-4 sm:px-6">
         <span className="font-mono text-xs text-slate-text">
-          {`${station.title} // From ${formatInr(station.startingPriceInr)}`}
+          {`${station.title} · From ${formatInr(station.startingPriceInr)}`}
         </span>
 
         <button
@@ -317,7 +332,7 @@ function PortfolioVideoCard({
           onClick={() => onScopeStation(item)}
           className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-graphite px-4 py-2 text-xs sm:text-sm font-medium text-pearl shadow-xs transition-colors hover:bg-graphite/90 prismatic-border-hover cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
         >
-          <span>Scope Brand &amp; 3D</span>
+          <span>Get a Brand Quote</span>
           <ArrowRight className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
         </button>
       </div>
@@ -325,55 +340,106 @@ function PortfolioVideoCard({
   );
 }
 
+function WebScreenshotBrowserFrame({
+  item,
+  imageSrc,
+}: {
+  readonly item: PortfolioShowcaseItem;
+  readonly imageSrc: string;
+}) {
+  const displayHost = formatHostname(item.liveUrl);
+
+  return (
+    <div className="relative overflow-hidden border-b border-graphite/[0.08] bg-gradient-to-b from-[#F4F3EE] to-[#EAE8E0] px-3.5 pt-3.5">
+      <div className="overflow-hidden rounded-t-xl border border-b-0 border-graphite/12 bg-white shadow-xs transition-transform duration-300 ease-out group-hover:-translate-y-0.5">
+        <div className="flex items-center justify-between gap-2 border-b border-graphite/[0.08] bg-[#FAF9F6] px-3 py-2">
+          <div className="flex items-center gap-1.5 shrink-0" aria-hidden="true">
+            <span className="h-2 w-2 rounded-full bg-graphite/20" />
+            <span className="h-2 w-2 rounded-full bg-graphite/15" />
+            <span className="h-2 w-2 rounded-full bg-graphite/10" />
+          </div>
+
+          <div className="flex min-w-0 flex-1 justify-center">
+            <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-graphite/10 bg-white px-2.5 py-0.5 font-mono text-[10px] text-graphite shadow-2xs">
+              <Lock className="h-2.5 w-2.5 shrink-0 text-solar" aria-hidden="true" />
+              <span className="truncate">{displayHost}</span>
+            </span>
+          </div>
+
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-600/20 bg-emerald-500/10 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-emerald-800">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" aria-hidden="true" />
+            <span>Live</span>
+          </span>
+        </div>
+
+        <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#ECEAE4]">
+          <Image
+            src={imageSrc}
+            alt={`${item.title} live website preview on ${displayHost}`}
+            width={1280}
+            height={800}
+            sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
+            className="h-full w-full object-cover object-top transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function WebDeploymentSchematic({ item }: { readonly item: PortfolioShowcaseItem }) {
   const displayHost = formatHostname(item.liveUrl);
 
   return (
-    <div className="relative h-44 w-full overflow-hidden border-b border-graphite/[0.08] bg-gradient-to-br from-[#F7F7F5] via-[#F0EFEA] to-[#E9E7E0] p-4">
-      <div
-        className="pointer-events-none absolute inset-0 opacity-45"
-        style={{
-          backgroundImage:
-            "radial-gradient(rgba(17, 19, 24, 0.12) 1px, transparent 1px)",
-          backgroundSize: "16px 16px",
-        }}
-        aria-hidden="true"
-      />
-
-      <div className="relative mx-auto flex h-full max-w-[340px] flex-col overflow-hidden rounded-xl border border-graphite/15 bg-white/92 shadow-sm">
-        {/* Browser top chrome */}
-        <div className="flex items-center justify-between gap-2 border-b border-graphite/10 bg-pearl/90 px-3 py-2">
-          <div className="flex items-center gap-1.5" aria-hidden="true">
-            <span className="h-2 w-2 rounded-full bg-graphite/25" />
+    <div className="relative overflow-hidden border-b border-graphite/[0.08] bg-gradient-to-b from-[#F4F3EE] to-[#EAE8E0] px-3.5 pt-3.5">
+      <div className="overflow-hidden rounded-t-xl border border-b-0 border-graphite/12 bg-white shadow-xs transition-transform duration-300 ease-out group-hover:-translate-y-0.5">
+        <div className="flex items-center justify-between gap-2 border-b border-graphite/[0.08] bg-[#FAF9F6] px-3 py-2">
+          <div className="flex items-center gap-1.5 shrink-0" aria-hidden="true">
+            <span className="h-2 w-2 rounded-full bg-graphite/20" />
             <span className="h-2 w-2 rounded-full bg-graphite/15" />
-            <span className="h-2 w-2 rounded-full bg-solar/70" />
+            <span className="h-2 w-2 rounded-full bg-graphite/10" />
           </div>
-          <div className="flex min-w-0 items-center gap-1.5 rounded-md border border-graphite/10 bg-white px-2 py-0.5 font-mono text-[10px] text-graphite">
-            <Lock className="h-2.5 w-2.5 shrink-0 text-solar" aria-hidden="true" />
-            <span className="truncate">{displayHost}</span>
+
+          <div className="flex min-w-0 flex-1 justify-center">
+            <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-graphite/10 bg-white px-2.5 py-0.5 font-mono text-[10px] text-graphite shadow-2xs">
+              <Lock className="h-2.5 w-2.5 shrink-0 text-solar" aria-hidden="true" />
+              <span className="truncate">{displayHost}</span>
+            </span>
           </div>
-          <span className="shrink-0 font-mono text-[9px] uppercase tracking-[0.14em] text-amber-800">
-            LIVE
+
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-600/20 bg-emerald-500/10 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-emerald-800">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" aria-hidden="true" />
+            <span>Live</span>
           </span>
         </div>
 
-        {/* Architectural layout wireframe */}
-        <div className="flex flex-1 flex-col justify-between p-3" aria-hidden="true">
-          <div className="flex items-center justify-between gap-2">
-            <div className="space-y-1.5 flex-1">
-              <div className="h-2 w-16 rounded-full bg-solar/60" />
-              <div className="h-3 w-4/5 rounded-md bg-graphite/85" />
-              <div className="h-2 w-3/5 rounded-md bg-graphite/20" />
+        <div
+          className="relative flex aspect-[16/10] w-full flex-col justify-between bg-white p-4"
+          aria-hidden="true"
+        >
+          <div
+            className="pointer-events-none absolute inset-0 opacity-40"
+            style={{
+              backgroundImage:
+                "radial-gradient(rgba(17, 19, 24, 0.1) 1px, transparent 1px)",
+              backgroundSize: "16px 16px",
+            }}
+          />
+          <div className="relative flex items-center justify-between gap-3">
+            <div className="space-y-2 flex-1">
+              <div className="h-2 w-20 rounded-full bg-solar/60" />
+              <div className="h-3.5 w-4/5 rounded-md bg-graphite/85" />
+              <div className="h-2.5 w-3/5 rounded-md bg-graphite/20" />
             </div>
-            <div className="h-10 w-12 shrink-0 rounded-lg border border-graphite/12 bg-pearl flex items-center justify-center">
-              <Globe className="h-4 w-4 text-solar" />
+            <div className="h-12 w-14 shrink-0 rounded-lg border border-graphite/12 bg-pearl flex items-center justify-center">
+              <Globe className="h-5 w-5 text-solar" />
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 pt-2">
-            <div className="h-7 rounded-md border border-graphite/10 bg-pearl/80" />
-            <div className="h-7 rounded-md border border-graphite/10 bg-pearl/80" />
-            <div className="h-7 rounded-md border border-solar/25 bg-solar/10" />
+          <div className="relative grid grid-cols-3 gap-2.5 pt-3">
+            <div className="h-10 rounded-lg border border-graphite/10 bg-pearl/85" />
+            <div className="h-10 rounded-lg border border-graphite/10 bg-pearl/85" />
+            <div className="h-10 rounded-lg border border-solar/25 bg-solar/10" />
           </div>
         </div>
       </div>
@@ -384,7 +450,7 @@ function WebDeploymentSchematic({ item }: { readonly item: PortfolioShowcaseItem
 function ShowcaseArchitecturalPreview({ item }: { readonly item: PortfolioShowcaseItem }) {
   if (item.id === "smart-nfc-visiting-card") {
     return (
-      <div className="relative h-44 w-full overflow-hidden border-b border-graphite/[0.08] bg-gradient-to-br from-[#F7F7F5] to-[#EAE8E1] p-4 flex items-center justify-center">
+      <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-graphite/[0.08] bg-gradient-to-br from-[#F7F7F5] to-[#EAE8E1] p-4 flex items-center justify-center">
         <div
           className="pointer-events-none absolute inset-0 opacity-45"
           style={{
@@ -394,17 +460,17 @@ function ShowcaseArchitecturalPreview({ item }: { readonly item: PortfolioShowca
           }}
           aria-hidden="true"
         />
-        <div className="relative flex h-28 w-52 flex-col justify-between rounded-xl border border-white/15 bg-graphite p-3.5 text-pearl shadow-lg">
+        <div className="relative flex h-32 w-56 flex-col justify-between rounded-xl border border-white/15 bg-graphite p-4 text-pearl shadow-lg transition-transform duration-300 ease-out group-hover:-translate-y-0.5">
           <div className="flex items-center justify-between">
-            <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-pearl/70">
-              CR80 // NFC HARDWARE
+            <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-pearl/75">
+              TAP-TO-SHARE CARD
             </span>
             <Nfc className="h-4 w-4 text-solar" aria-hidden="true" />
           </div>
           <div className="flex items-end justify-between">
             <div>
-              <div className="h-1.5 w-16 rounded-full bg-pearl/85 mb-1.5" />
-              <div className="h-1 w-10 rounded-full bg-pearl/35" />
+              <div className="h-1.5 w-20 rounded-full bg-pearl/85 mb-1.5" />
+              <div className="h-1 w-12 rounded-full bg-pearl/35" />
             </div>
             <svg
               width="36"
@@ -442,20 +508,20 @@ function ShowcaseArchitecturalPreview({ item }: { readonly item: PortfolioShowca
 
   if (item.id === "royal-whatsapp-wedding-invite") {
     return (
-      <div className="relative h-44 w-full overflow-hidden border-b border-graphite/[0.08] bg-gradient-to-br from-[#FAF6EE] to-[#EFE6D4] p-4 flex items-center justify-center">
-        <div className="relative flex h-32 w-56 flex-col items-center justify-between rounded-xl border border-solar/35 bg-white/90 px-4 py-3 shadow-sm">
+      <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-graphite/[0.08] bg-gradient-to-br from-[#FAF6EE] to-[#EFE6D4] p-4 flex items-center justify-center">
+        <div className="relative flex h-36 w-60 flex-col items-center justify-between rounded-xl border border-solar/35 bg-white/92 px-4 py-3.5 shadow-sm transition-transform duration-300 ease-out group-hover:-translate-y-0.5">
           <div
             className="pointer-events-none absolute inset-1.5 rounded-lg border border-solar/20"
             aria-hidden="true"
           />
-          <div className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.16em] text-amber-800">
+          <div className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.14em] text-amber-800">
             <MailOpen className="h-3 w-3 text-solar" aria-hidden="true" />
             <span>WHATSAPP DIGITAL INVITE</span>
           </div>
 
-          <div className="flex flex-col items-center gap-1" aria-hidden="true">
-            <div className="h-2.5 w-28 rounded-full bg-graphite/80" />
-            <div className="h-1.5 w-20 rounded-full bg-solar/50" />
+          <div className="flex flex-col items-center gap-1.5" aria-hidden="true">
+            <div className="h-2.5 w-32 rounded-full bg-graphite/80" />
+            <div className="h-1.5 w-22 rounded-full bg-solar/50" />
           </div>
 
           <div className="flex items-center gap-2 font-mono text-[9px] text-graphite">
@@ -465,7 +531,7 @@ function ShowcaseArchitecturalPreview({ item }: { readonly item: PortfolioShowca
             </span>
             <span className="inline-flex items-center gap-1 rounded-md border border-graphite/10 bg-pearl px-2 py-0.5">
               <MapPin className="h-2.5 w-2.5 text-solar" aria-hidden="true" />
-              <span>VENUE PIN</span>
+              <span>VENUE MAP</span>
             </span>
           </div>
         </div>
@@ -475,24 +541,21 @@ function ShowcaseArchitecturalPreview({ item }: { readonly item: PortfolioShowca
 
   if (item.id === "google-business-profile-domination") {
     return (
-      <div className="relative h-44 w-full overflow-hidden border-b border-graphite/[0.08] bg-gradient-to-br from-[#F7F7F5] to-[#E8ECEF] p-4 flex items-center justify-center">
-        <div className="relative flex h-32 w-full max-w-[300px] flex-col justify-between rounded-xl border border-graphite/12 bg-white/92 p-3.5 shadow-sm">
+      <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-graphite/[0.08] bg-gradient-to-br from-[#F7F7F5] to-[#E8ECEF] p-4 flex items-center justify-center">
+        <div className="relative flex h-36 w-full max-w-[300px] flex-col justify-between rounded-xl border border-graphite/12 bg-white/94 p-4 shadow-sm transition-transform duration-300 ease-out group-hover:-translate-y-0.5">
           <div className="flex items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-graphite">
+            <div className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-graphite">
               <MapPin className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
-              <span>GOOGLE MAPS PACK</span>
+              <span>GOOGLE MAPS TOP 3</span>
             </div>
             <div className="flex items-center gap-0.5" aria-hidden="true">
               {[0, 1, 2, 3, 4].map((index) => (
-                <Star
-                  key={index}
-                  className="h-3 w-3 fill-solar text-solar"
-                />
+                <Star key={index} className="h-3 w-3 fill-solar text-solar" />
               ))}
             </div>
           </div>
 
-          <div className="space-y-1.5" aria-hidden="true">
+          <div className="space-y-2" aria-hidden="true">
             <div className="flex items-center gap-2">
               <span className="font-mono text-[10px] font-semibold text-amber-800">#01</span>
               <div className="h-2 flex-1 rounded-full bg-solar/80" />
@@ -507,8 +570,8 @@ function ShowcaseArchitecturalPreview({ item }: { readonly item: PortfolioShowca
             </div>
           </div>
 
-          <div className="flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.14em] text-slate-text">
-            <span>CITATIONS // REVIEWS</span>
+          <div className="flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.12em] text-slate-text">
+            <span>VERIFIED LISTINGS &amp; REVIEWS</span>
             <TrendingUp className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
           </div>
         </div>
@@ -517,23 +580,23 @@ function ShowcaseArchitecturalPreview({ item }: { readonly item: PortfolioShowca
   }
 
   return (
-    <div className="relative h-44 w-full overflow-hidden border-b border-graphite/[0.08] bg-gradient-to-br from-[#F7F7F5] to-[#ECEAE3] p-4 flex items-center justify-center">
-      <div className="relative flex h-32 w-full max-w-[290px] items-center gap-3.5 rounded-xl border border-graphite/12 bg-white/92 p-3.5 shadow-sm">
-        <div className="flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-lg border border-graphite/15 bg-pearl">
-          <QrCode className="h-10 w-10 text-graphite" aria-hidden="true" />
-          <span className="mt-1 font-mono text-[8px] uppercase tracking-[0.16em] text-amber-800">
+    <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-graphite/[0.08] bg-gradient-to-br from-[#F7F7F5] to-[#ECEAE3] p-4 flex items-center justify-center">
+      <div className="relative flex h-36 w-full max-w-[300px] items-center gap-4 rounded-xl border border-graphite/12 bg-white/94 p-4 shadow-sm transition-transform duration-300 ease-out group-hover:-translate-y-0.5">
+        <div className="flex h-22 w-22 shrink-0 flex-col items-center justify-center rounded-lg border border-graphite/15 bg-pearl">
+          <QrCode className="h-11 w-11 text-graphite" aria-hidden="true" />
+          <span className="mt-1 font-mono text-[8px] uppercase tracking-[0.14em] text-amber-800">
             SCAN MENU
           </span>
         </div>
 
-        <div className="flex flex-1 flex-col justify-between h-20 py-0.5" aria-hidden="true">
+        <div className="flex flex-1 flex-col justify-between h-22 py-0.5" aria-hidden="true">
           <div className="flex items-center justify-between">
-            <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-slate-text">
-              ACRYLIC STANDEE
+            <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-slate-text">
+              TABLE QR STANDEE
             </span>
             <span className="h-1.5 w-1.5 rounded-full bg-solar" />
           </div>
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <div className="h-1.5 w-16 rounded-full bg-graphite/80" />
               <div className="h-1.5 w-6 rounded-full bg-solar/70" />
@@ -555,13 +618,13 @@ function ShowcaseArchitecturalPreview({ item }: { readonly item: PortfolioShowca
 
 interface FeaturedPortfolioCardProps {
   readonly item: PortfolioShowcaseItem;
-  readonly spanClassName: string;
+  readonly isWideBanner?: boolean;
   readonly onScopeStation: (item: PortfolioItem) => void;
 }
 
 function FeaturedPortfolioCard({
   item,
-  spanClassName,
+  isWideBanner = false,
   onScopeStation,
 }: FeaturedPortfolioCardProps) {
   const [imgSrc, setImgSrc] = useState(
@@ -575,12 +638,16 @@ function FeaturedPortfolioCard({
   );
 
   return (
-    <article
-      className={`glass-surface prismatic-border-hover rounded-2xl overflow-hidden shadow-xs flex flex-col justify-between ${spanClassName}`}
-    >
+    <article className="glass-surface prismatic-border-hover group rounded-2xl overflow-hidden shadow-xs flex flex-col justify-between transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-0.5 hover:shadow-md">
       <div>
         {item.mediaType === "image" ? (
-          <div className="relative aspect-[16/8] sm:aspect-[21/9] max-h-[340px] w-full overflow-hidden border-b border-graphite/[0.08] bg-[#F5EFE6]">
+          <div
+            className={`relative w-full overflow-hidden border-b border-graphite/[0.08] bg-[#F5EFE6] ${
+              isWideBanner
+                ? "aspect-[16/8] sm:aspect-[21/9] max-h-[340px]"
+                : "aspect-[16/10] px-3"
+            }`}
+          >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={imgSrc}
@@ -594,13 +661,15 @@ function FeaturedPortfolioCard({
               height={666}
               loading="lazy"
               decoding="async"
-              className="h-full w-full object-contain object-center"
+              className="h-full w-full object-contain object-center transition-transform duration-500 ease-out group-hover:scale-[1.02]"
             />
-            <span className="pointer-events-none absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full border border-graphite/15 bg-pearl/92 backdrop-blur-md px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-graphite shadow-2xs">
+            <span className="pointer-events-none absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full border border-graphite/15 bg-pearl/92 backdrop-blur-md px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-graphite shadow-2xs">
               <PenTool className="h-3 w-3 text-solar" aria-hidden="true" />
-              <span>{`${station.stationCode} // Vector & Print Master`}</span>
+              <span>Print &amp; Vector Brand Kit</span>
             </span>
           </div>
+        ) : item.mediaType === "web" && item.imageSrc ? (
+          <WebScreenshotBrowserFrame item={item} imageSrc={item.imageSrc} />
         ) : item.mediaType === "web" ? (
           <WebDeploymentSchematic item={item} />
         ) : (
@@ -613,7 +682,7 @@ function FeaturedPortfolioCard({
               {item.category}
             </span>
             <span className="rounded-md border border-graphite/12 bg-graphite/[0.05] px-2 py-0.5 font-mono text-[11px] text-graphite">
-              {station.stationCode}
+              {item.mediaType === "web" && item.liveUrl ? "Live Site" : station.title}
             </span>
           </div>
 
@@ -646,7 +715,7 @@ function FeaturedPortfolioCard({
               onClick={() => trackPortfolioView(item)}
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-graphite px-4 py-2 text-xs sm:text-sm font-medium text-pearl shadow-xs transition-colors hover:bg-graphite/90 prismatic-border-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
             >
-              <span>Visit Live Build</span>
+              <span>Visit Live Site</span>
               <ArrowUpRight className="h-4 w-4 text-solar" aria-hidden="true" />
             </a>
 
@@ -655,7 +724,7 @@ function FeaturedPortfolioCard({
               onClick={() => onScopeStation(item)}
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-graphite/15 bg-white/85 px-3.5 py-2 text-xs sm:text-sm font-medium text-graphite transition-colors hover:bg-white cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
             >
-              <span>Quote Similar</span>
+              <span>Get Similar Site</span>
               <ArrowRight className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
             </button>
           </>
@@ -666,7 +735,7 @@ function FeaturedPortfolioCard({
               onClick={() => onScopeStation(item)}
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-graphite px-4 py-2 text-xs sm:text-sm font-medium text-pearl shadow-xs transition-colors hover:bg-graphite/90 prismatic-border-hover cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
             >
-              <span>Configure in Studio Map</span>
+              <span>Customize &amp; Price</span>
               <ArrowRight className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
             </button>
 
@@ -678,7 +747,7 @@ function FeaturedPortfolioCard({
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-graphite/15 bg-white/85 px-3.5 py-2 text-xs sm:text-sm font-medium text-graphite transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
             >
               <MessageCircle className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
-              <span>Inquire</span>
+              <span>Ask on WhatsApp</span>
             </a>
           </>
         )}
@@ -731,6 +800,22 @@ export function VideoGrid({ onSelectStation }: VideoGridProps = {}) {
     [activeFilterOption],
   );
 
+  const filteredLiveWebsites = useMemo(
+    () =>
+      filteredFeatured.filter(
+        (item) => item.mediaType === "web" && Boolean(item.imageSrc),
+      ),
+    [filteredFeatured],
+  );
+
+  const filteredOtherShowcase = useMemo(
+    () =>
+      filteredFeatured.filter(
+        (item) => !(item.mediaType === "web" && Boolean(item.imageSrc)),
+      ),
+    [filteredFeatured],
+  );
+
   const filterCounts = useMemo(() => {
     const counts: Record<PortfolioFilterKey, number> = {
       all: videoItems.length + featuredItems.length,
@@ -755,12 +840,14 @@ export function VideoGrid({ onSelectStation }: VideoGridProps = {}) {
     scrollToTarget("#studio-map");
   };
 
-  const featuredGridClassName =
-    filteredFeatured.length === 1
-      ? "grid grid-cols-1 gap-5"
-      : filteredFeatured.length === 2 || filteredFeatured.length === 4
-        ? "grid grid-cols-1 gap-5 md:grid-cols-2"
-        : "grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3";
+  const liveWebGridClassName = getBalancedGridClassName(filteredLiveWebsites.length);
+  const isSingleImageBanner =
+    filteredOtherShowcase.length === 1 &&
+    filteredOtherShowcase[0]?.mediaType === "image";
+  const otherShowcaseGridClassName = getBalancedGridClassName(
+    filteredOtherShowcase.length,
+    { singleMaxWidth: !isSingleImageBanner },
+  );
 
   return (
     <section
@@ -774,19 +861,19 @@ export function VideoGrid({ onSelectStation }: VideoGridProps = {}) {
           <div className="max-w-2xl">
             <div className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.16em] text-slate-text mb-2.5">
               <Layers className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
-              <span>Selected Work // Shipped Deployments &amp; Motion Assets</span>
+              <span>Featured Work &amp; Live Websites</span>
             </div>
             <h2 className="font-display text-3xl md:text-4xl font-semibold tracking-tight text-graphite">
-              Verified Production Websites, Hardware &amp; Brand Systems.
+              Live Client Websites, Brand Systems &amp; Smart Cards.
             </h2>
             <p className="mt-2.5 text-base leading-relaxed text-slate-text">
-              Explore live client builds, 3D motion masters, and hardware showcases. Motion
-              reels play only in view while automatically pausing background 3D rendering.
+              Browse real websites we built and launched, 3D logo reveals, and print-ready
+              brand systems. Videos play only while in view to keep scrolling smooth.
             </p>
           </div>
 
           <div
-            className="inline-flex shrink-0 items-center gap-2 self-start rounded-full border border-graphite/12 bg-white/85 px-3.5 py-2 font-mono text-[11px] uppercase tracking-[0.14em] text-slate-text shadow-2xs"
+            className="inline-flex shrink-0 items-center gap-2 self-start rounded-full border border-graphite/12 bg-white/85 px-3.5 py-2 font-mono text-[11px] uppercase tracking-[0.12em] text-slate-text shadow-2xs"
             aria-live="polite"
           >
             <span
@@ -796,15 +883,15 @@ export function VideoGrid({ onSelectStation }: VideoGridProps = {}) {
               aria-hidden="true"
             />
             <span>
-              {isGpuPaused ? "3D Stage Auto-Paused // Media Focus" : "3D Stage Ready"}
+              {isGpuPaused ? "Smooth Playback Active" : "Interactive Preview Ready"}
             </span>
           </div>
         </div>
 
-        {/* Discipline Filter Bar (min-h-[44px] accessible touch targets, zero emojis) */}
+        {/* Plain-English Category Filter Bar (min-h-[44px] touch targets, zero emojis) */}
         <div
           role="group"
-          aria-label="Filter portfolio work by discipline"
+          aria-label="Filter portfolio work by category"
           className="mb-8 flex flex-wrap items-center gap-2.5"
         >
           {PORTFOLIO_FILTERS.map((filter) => {
@@ -839,15 +926,15 @@ export function VideoGrid({ onSelectStation }: VideoGridProps = {}) {
 
         {/* Motion Master Video Cards */}
         {filteredVideos.length > 0 ? (
-          <div className="mb-8">
-            <div className="mb-4 flex items-center justify-between gap-3">
+          <div className="mb-10">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <p className="font-mono text-xs uppercase tracking-[0.16em] text-slate-text">
-                3D Motion &amp; Emblem Reels
+                3D Logo &amp; Brand Videos
               </p>
               <span className="font-mono text-[11px] text-slate-text">
                 {reducedMotion
-                  ? "Reduced Motion Active // Manual Playback"
-                  : "Viewport-Gated Playback"}
+                  ? "Reduced motion active · Click Play to watch"
+                  : "Plays automatically in view"}
               </span>
             </div>
 
@@ -864,31 +951,48 @@ export function VideoGrid({ onSelectStation }: VideoGridProps = {}) {
           </div>
         ) : null}
 
-        {/* Featured Image, Live Web Deployments & Showcase Cards */}
-        {filteredFeatured.length > 0 ? (
+        {/* Verified Live Client Website Browser Windows */}
+        {filteredLiveWebsites.length > 0 ? (
+          <div className={filteredOtherShowcase.length > 0 ? "mb-10" : undefined}>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <p className="font-mono text-xs uppercase tracking-[0.16em] text-slate-text">
+                Live Client Websites
+              </p>
+              <span className="font-mono text-[11px] text-slate-text">
+                Real deployed sites · Click to open
+              </span>
+            </div>
+
+            <div className={liveWebGridClassName}>
+              {filteredLiveWebsites.map((webItem) => (
+                <FeaturedPortfolioCard
+                  key={webItem.id}
+                  item={webItem}
+                  onScopeStation={handleScopeStation}
+                />
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        {/* Brand Identity, Portals & Studio Business Tools */}
+        {filteredOtherShowcase.length > 0 ? (
           <div>
-            {filteredVideos.length > 0 ? (
+            {filteredVideos.length > 0 || filteredLiveWebsites.length > 0 ? (
               <p className="mb-4 font-mono text-xs uppercase tracking-[0.16em] text-slate-text">
-                Shipped Websites, Brand Identity &amp; Studio Showcases
+                Brand Identity, Portals &amp; Business Tools
               </p>
             ) : null}
 
-            <div className={featuredGridClassName}>
-              {filteredFeatured.map((showcaseItem) => {
-                const spanClassName =
-                  showcaseItem.mediaType === "image" && filteredFeatured.length > 2
-                    ? "md:col-span-2"
-                    : "";
-
-                return (
-                  <FeaturedPortfolioCard
-                    key={showcaseItem.id}
-                    item={showcaseItem}
-                    spanClassName={spanClassName}
-                    onScopeStation={handleScopeStation}
-                  />
-                );
-              })}
+            <div className={otherShowcaseGridClassName}>
+              {filteredOtherShowcase.map((showcaseItem) => (
+                <FeaturedPortfolioCard
+                  key={showcaseItem.id}
+                  item={showcaseItem}
+                  isWideBanner={isSingleImageBanner}
+                  onScopeStation={handleScopeStation}
+                />
+              ))}
             </div>
           </div>
         ) : null}

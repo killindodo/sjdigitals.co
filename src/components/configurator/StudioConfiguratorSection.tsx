@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import { Compass } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { PRODUCT_FAMILIES } from "@/data/services";
 import type { PricingTier, ProductFamilyId } from "@/data/services";
-import { getAddonById } from "@/data/pricing";
+import { BUNDLE_RULES, getAddonById } from "@/data/pricing";
 import { buildWhatsAppInquiryUrl, calculateQuotation } from "@/lib/quotation";
 import { trackStudioEvent } from "@/lib/analytics";
+import { useStudioRuntime } from "@/components/motion/StudioRuntimeProvider";
 import { StudioFloorMap } from "@/components/configurator/StudioFloorMap";
 import {
   EstimateDock,
@@ -43,6 +44,8 @@ function pickActiveTierSelections(
 }
 
 export function StudioConfiguratorSection() {
+  const { scrollToTarget } = useStudioRuntime();
+
   const [selectedStationIds, setSelectedStationIds] = useState<ProductFamilyId[]>([]);
   const [selectedTierByFamily, setSelectedTierByFamily] = useState<
     Partial<Record<ProductFamilyId, string>>
@@ -104,9 +107,22 @@ export function StudioConfiguratorSection() {
     [selectedAddonIds, selectedStationIds, selectedTierByFamily]
   );
 
-  const handleInspectStation = useCallback((familyId: ProductFamilyId) => {
-    setInspectedStationId(familyId);
-  }, []);
+  const handleInspectStation = useCallback(
+    (familyId: ProductFamilyId) => {
+      setInspectedStationId(familyId);
+      const targetId = `service-card-${familyId}`;
+      scrollToTarget(`#${targetId}`);
+
+      if (typeof document !== "undefined") {
+        const cardEl = document.getElementById(targetId);
+        const toggleButton = cardEl?.querySelector<HTMLButtonElement>(
+          "button[data-card-toggle='true']"
+        );
+        toggleButton?.focus({ preventScroll: true });
+      }
+    },
+    [scrollToTarget]
+  );
 
   const handleSelectTier = useCallback(
     (familyId: ProductFamilyId, tier: PricingTier) => {
@@ -204,13 +220,20 @@ export function StudioConfiguratorSection() {
       setSelectedAddonIds(nextAddonIds);
 
       const addon = getAddonById(addonId);
+      const nextQuote = calculateQuotation({
+        stationIds: selectedStationIds,
+        tierSelections: activeTierSelections,
+        addonIds: nextAddonIds,
+      });
+
       trackStudioEvent("studio_addon_toggle", {
         addon_id: addonId,
         billing_cycle: addon?.billingCycle,
         station_count: selectedStationIds.length,
+        quote_band: resolveAnonymousQuoteBand(nextQuote),
       });
     },
-    [selectedAddonIds, selectedStationIds.length]
+    [activeTierSelections, selectedAddonIds, selectedStationIds]
   );
 
   const handleClearAll = useCallback(() => {
@@ -226,33 +249,41 @@ export function StudioConfiguratorSection() {
     setIsModalOpen(false);
   }, []);
 
+  const entryBundleRule = BUNDLE_RULES.rules[0];
+
   return (
     <section
       id="studio-map"
       aria-labelledby="studio-map-heading"
-      className="relative z-20 scroll-mt-20 border-t border-graphite/10 bg-pearl/95 backdrop-blur-md py-16 md:py-24 pointer-events-auto"
+      className="relative z-20 scroll-mt-20 border-t border-graphite/10 bg-pearl py-16 md:py-24 pointer-events-auto"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10">
         {/* Section Header */}
-        <div className="mb-8 md:mb-10 max-w-3xl">
-          <div className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.16em] text-slate-text mb-2.5">
-            <Compass className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
-            <span>STN-01..STN-05 // Interactive Studio Blueprint</span>
+        <div className="mb-8 md:mb-10 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+          <div className="max-w-2xl">
+            <h2
+              id="studio-map-heading"
+              className="font-display text-3xl md:text-4xl font-semibold tracking-tight text-graphite"
+            >
+              Build Your Package
+            </h2>
+            <p className="mt-2.5 text-base leading-relaxed text-slate-text">
+              Tap the services you need to see an instant estimate.
+            </p>
           </div>
-          <h2
-            id="studio-map-heading"
-            className="font-display text-3xl md:text-4xl font-semibold tracking-tight text-graphite"
-          >
-            Select Studio Stations &amp; Build Your Live Estimate.
-          </h2>
-          <p className="mt-2.5 text-base leading-relaxed text-slate-text">
-            Activate any station on the architectural floor plan, customize package tiers including
-            Google Business Profile setup, monthly SEO, or annual plans, and send your itemized scope
-            directly to WhatsApp or our studio team.
-          </p>
+
+          {entryBundleRule ? (
+            <div className="inline-flex items-center gap-2 self-start rounded-full border border-graphite/12 bg-white px-4 py-2 text-xs sm:text-sm font-medium text-graphite shadow-2xs md:self-auto">
+              <Sparkles className="h-4 w-4 shrink-0 text-solar" aria-hidden="true" />
+              <span>
+                Pick {entryBundleRule.minStations}+ services to save{" "}
+                {entryBundleRule.discountPercentMin}%-{entryBundleRule.discountPercentMax}%
+              </span>
+            </div>
+          ) : null}
         </div>
 
-        {/* Interactive Blueprint + Station Inspector */}
+        {/* Interactive Service Board + Optional Extras */}
         <StudioFloorMap
           selectedStationIds={selectedStationIds}
           selectedTierByFamily={selectedTierByFamily}

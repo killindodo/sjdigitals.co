@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import type { MouseEvent } from "react";
 import {
   ArrowUpRight,
@@ -14,7 +15,6 @@ import {
 import { BRAND_CONFIG } from "@/data/brand";
 import { trackStudioEvent } from "@/lib/analytics";
 import { useStudioRuntime } from "@/components/motion/StudioRuntimeProvider";
-import { SunEmblemMark } from "@/components/navigation/SunEmblemMark";
 
 const COPYRIGHT_YEAR = 2026;
 
@@ -31,8 +31,14 @@ export function Footer() {
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10 py-12 md:py-16">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
           <div className="md:col-span-5 space-y-4">
-            <div className="inline-flex items-center gap-2.5">
-              <SunEmblemMark size={26} />
+            <div className="inline-flex items-center gap-3">
+              <Image
+                src="/media/sjlogo.webp"
+                alt={`${BRAND_CONFIG.brandName} logo`}
+                width={800}
+                height={333}
+                className="h-9 w-auto object-contain shrink-0"
+              />
               <span className="font-display text-lg font-semibold tracking-tight text-graphite">
                 {BRAND_CONFIG.brandName}
               </span>
@@ -126,13 +132,13 @@ export function Footer() {
                 </a>
               </li>
               <li>
-                <a
-                  href="#studio-map"
-                  onClick={(e) => handleJump(e, "#studio-map")}
-                  className="hover:text-graphite transition-colors"
-                >
-                  Interactive Studio Map
-                </a>
+                  <a
+                    href="#studio-map"
+                    onClick={(e) => handleJump(e, "#studio-map")}
+                    className="hover:text-graphite transition-colors"
+                  >
+                    Build Your Package
+                  </a>
               </li>
               <li>
                 <a
