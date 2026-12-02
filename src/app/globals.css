@@ -1,26 +1,80 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Pearl x Graphite x Prismatic Design System */
+  --bg-pearl: #F7F7F5;
+  --surface-glass: rgba(255, 255, 255, 0.78);
+  --surface-glass-border: rgba(17, 19, 24, 0.08);
+  --ink-graphite: #111318;
+  --ink-slate: #5A6270;
+  --accent-solar: #D97706;
+
+  /* Prismatic Accent Tokens — active hover borders & specular highlights only */
+  --prismatic-cyan: #38BDF8;
+  --prismatic-violet: #A855F7;
+  --prismatic-amber: #F59E0B;
+  --prismatic-gradient: linear-gradient(135deg, #38BDF8 0%, #A855F7 50%, #F59E0B 100%);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-background: var(--bg-pearl);
+  --color-foreground: var(--ink-graphite);
+  --color-pearl: var(--bg-pearl);
+  --color-graphite: var(--ink-graphite);
+  --color-slate-text: var(--ink-slate);
+  --color-solar: var(--accent-solar);
+  --color-prismatic-cyan: var(--prismatic-cyan);
+  --color-prismatic-violet: var(--prismatic-violet);
+  --color-prismatic-amber: var(--prismatic-amber);
+
+  --font-display: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background-color: var(--bg-pearl);
+  color: var(--ink-graphite);
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--bg-pearl);
+  color: var(--ink-graphite);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.glass-surface {
+  background: var(--surface-glass);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--surface-glass-border);
+}
+
+.prismatic-border-hover {
+  position: relative;
+  transition: border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.prismatic-border-hover::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: var(--prismatic-gradient);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.prismatic-border-hover:hover::before,
+.prismatic-border-hover:focus-visible::before {
+  opacity: 1;
 }
