@@ -146,12 +146,8 @@ export function SceneController() {
     anim.pointerX = THREE.MathUtils.damp(anim.pointerX, rawPx, 5.5, dt);
     anim.pointerY = THREE.MathUtils.damp(anim.pointerY, rawPy, 5.5, dt);
 
-    // Subtle NFC wave in Hero, full vibrant pulse in Chapter 1
-    const waveTarget = THREE.MathUtils.clamp(
-      heroTarget * 0.2 + ch1Target * 1.0,
-      0,
-      1,
-    );
+    // Clean chamfered card in Hero; vibrant prismatic tap waves in Chapter 1
+    const waveTarget = THREE.MathUtils.clamp(ch1Target * 1.0, 0, 1);
     nfcWaveStrengthRef.current = THREE.MathUtils.damp(
       nfcWaveStrengthRef.current,
       waveTarget,
@@ -163,7 +159,7 @@ export function SceneController() {
     const desktopX = THREE.MathUtils.clamp(vWidth * 0.245, 1.32, 1.82);
     const desktopScale = THREE.MathUtils.clamp(vWidth / 6.7, 0.7, 1.02);
 
-    const mobileY = 0.88;
+    const mobileY = 0.94;
     const mobileScale = THREE.MathUtils.clamp(vWidth / 3.85, 0.54, 0.78);
 
     const baseX = isMobile ? 0 : desktopX;
@@ -187,12 +183,13 @@ export function SceneController() {
 
     // Hero & Chapter 1: CR80 NFC Smart Card
     const nfcScaleDesktop = THREE.MathUtils.lerp(1.1, 1.06, anim.heroBlend);
+    const nfcMobileY = THREE.MathUtils.lerp(mobileY, 1.18, anim.heroBlend);
     applyStagePose(
       {
         group: nfcGroupRef.current,
         weight: anim.nfc,
         x: baseX,
-        y: (isMobile ? mobileY : 0.05) + idleFloat,
+        y: (isMobile ? nfcMobileY : 0.05) + idleFloat,
         z: 0.08,
         scale: isMobile ? 1.0 * mobileScale : nfcScaleDesktop * desktopScale,
         rotX: 0.08 - anim.pointerY * 0.26 + Math.cos(t * 0.8) * 0.04,

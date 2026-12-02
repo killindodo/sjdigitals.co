@@ -351,9 +351,9 @@ export function ScrollShowcase() {
     >
       <div ref={pinnedRef} className="relative h-[100dvh] w-full overflow-hidden">
         <div className="relative mx-auto h-full w-full max-w-7xl px-3 sm:px-6 lg:px-10">
-          {/* Desktop: anchored left column leaving right 54% unobstructed for 3D stage.
+          {/* Desktop: anchored left column leaving right 54% unobstructed for 3D stage and clearing the fixed header.
               Mobile: anchored lower half leaving upper 45% clear for centered 3D hardware. */}
-          <div className="absolute bottom-4 left-3 right-3 max-h-[49dvh] md:max-h-none md:bottom-auto md:top-[calc(50%+1.75rem)] md:-translate-y-1/2 md:left-6 lg:left-10 md:right-auto md:w-[46%] lg:w-[44%] z-20 pointer-events-auto">
+          <div className="absolute bottom-3 left-3 right-3 max-h-[54dvh] md:max-h-[calc(100dvh-6.25rem)] md:bottom-auto md:top-[calc(50%+2.25rem)] md:-translate-y-1/2 md:left-6 lg:left-10 md:right-auto md:w-[46%] lg:w-[44%] z-20 pointer-events-auto">
             <SpecHud
               chapters={SHOWCASE_CHAPTERS}
               reducedMotion={false}

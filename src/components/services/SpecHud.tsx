@@ -50,20 +50,20 @@ function ChapterCardContent({
         </p>
       </div>
 
-      <ul className="my-2.5 sm:my-4 space-y-1.5 md:space-y-2">
+      <ul className="my-2 sm:my-4 space-y-1.5 md:space-y-2">
         {chapter.deliverables.map((item) => (
           <li
             key={item.label}
             data-spec-line={isStaticMode ? undefined : "true"}
-            className="flex items-center justify-between gap-2.5 rounded-xl border border-graphite/[0.08] bg-white/80 px-3 py-1.5 sm:px-3.5 sm:py-2.5 shadow-2xs will-change-transform"
+            className="flex items-center justify-between gap-2 rounded-xl border border-graphite/[0.08] bg-white/80 px-2.5 py-1.5 sm:px-3.5 sm:py-2.5 shadow-2xs will-change-transform"
           >
             <div className="flex items-center gap-2 min-w-0">
               <Check className="h-3.5 w-3.5 md:h-4 md:w-4 shrink-0 text-solar" aria-hidden="true" />
-              <span className="text-xs sm:text-[13px] md:text-sm font-medium text-graphite leading-snug">
+              <span className="text-[11px] sm:text-[13px] md:text-sm font-medium text-graphite leading-snug">
                 {item.label}
               </span>
             </div>
-            <span className="shrink-0 rounded-md border border-graphite/10 bg-pearl px-2 py-0.5 font-mono text-[11px] md:text-xs font-semibold text-graphite whitespace-nowrap">
+            <span className="shrink-0 rounded-md border border-graphite/10 bg-pearl px-2 py-0.5 font-mono text-[10px] md:text-xs font-semibold text-graphite whitespace-nowrap">
               {item.priceTag}
             </span>
           </li>
@@ -80,7 +80,7 @@ function ChapterCardContent({
           onClick={() => onConfigureStudioMap(chapter.key)}
           className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-graphite px-3.5 py-2 text-xs sm:text-sm font-medium text-pearl shadow-xs transition-colors hover:bg-graphite/90 prismatic-border-hover cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
         >
-          <span>Configure in Studio Map</span>
+          <span>Build Your Package</span>
           <ArrowRight className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
         </button>
       </div>
@@ -149,7 +149,7 @@ export function SpecHud({
       </div>
 
       {/* Stacked chapter cards occupying a single CSS grid cell for zero layout shifts */}
-      <div className="grid max-h-[calc(48dvh-52px)] overflow-y-auto md:max-h-none md:overflow-visible">
+      <div className="grid max-h-[calc(54dvh-46px)] overflow-y-auto md:max-h-[calc(100dvh-10rem)] md:overflow-visible">
         {chapters.map((chapter) => (
           <article
             key={chapter.key}

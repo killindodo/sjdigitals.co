@@ -67,13 +67,10 @@ const ADDON_PRICE_LABELS: Readonly<Record<string, string>> = Object.fromEntries(
 );
 
 function getBentoSpanClass(index: number): string {
-  if (index < 3) {
-    return "md:col-span-1 lg:col-span-2";
+  if (index === 4) {
+    return "md:col-span-2";
   }
-  if (index === 3) {
-    return "md:col-span-1 lg:col-span-3";
-  }
-  return "md:col-span-2 lg:col-span-3";
+  return "md:col-span-1";
 }
 
 export function StudioFloorMap({
@@ -96,7 +93,7 @@ export function StudioFloorMap({
       <div
         role="group"
         aria-label="Choose services for your package"
-        className="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-start lg:grid-cols-6 lg:gap-5"
+        className="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-start lg:gap-5"
       >
         {PRODUCT_FAMILIES.map((family, index) => {
           const isSelected = selectedStationIds.includes(family.id);

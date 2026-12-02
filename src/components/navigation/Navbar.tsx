@@ -46,7 +46,7 @@ export function Navbar() {
   };
 
   return (
-    <header className="fixed top-0 inset-x-0 z-40 glass-surface border-b border-graphite/[0.08] pointer-events-auto">
+    <header className="fixed top-0 inset-x-0 z-40 bg-[#F7F7F5]/95 backdrop-blur-md border-b border-graphite/[0.08] pointer-events-auto">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-10">
         <a
           href="#hero"

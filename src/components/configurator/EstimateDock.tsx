@@ -115,7 +115,7 @@ export function EstimateDock({
   };
 
   return (
-    <div className="relative z-30 mt-6 lg:sticky lg:bottom-4 pointer-events-auto">
+    <div className="relative z-30 pointer-events-auto">
       <AnimatePresence mode="wait" initial={false}>
         {!hasSelection ? (
           <motion.div
@@ -124,10 +124,10 @@ export function EstimateDock({
             animate={{ opacity: 1, y: 0 }}
             exit={reducedMotion ? undefined : { opacity: 0, y: 8 }}
             transition={motionTransition}
-            className="glass-surface rounded-2xl border border-graphite/12 p-4 sm:px-6 sm:py-4 shadow-lg"
+            className="glass-surface rounded-2xl border border-graphite/12 p-5 shadow-lg"
           >
-            <div className="flex flex-col gap-3.5 md:flex-row md:items-center md:justify-between">
-              <div className="flex items-center gap-3">
+            <div className="flex flex-col gap-4">
+              <div className="flex items-start gap-3">
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-graphite/12 bg-white text-graphite">
                   <Layers className="h-5 w-5 text-solar" aria-hidden="true" />
                 </div>
@@ -136,18 +136,18 @@ export function EstimateDock({
                     0 services selected
                   </p>
                   <p className="mt-0.5 text-sm font-medium text-graphite">
-                    Tap any service card above to see your instant estimate
+                    Tap any service card to see your instant estimate
                   </p>
                 </div>
               </div>
 
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+              <div className="flex flex-col sm:flex-row lg:flex-col items-stretch gap-2.5">
                 <a
                   href={whatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={handleWhatsAppClick}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-graphite/15 bg-white px-4 py-2.5 text-sm font-medium text-graphite shadow-2xs transition-colors hover:bg-pearl prismatic-border-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-graphite/15 bg-white px-4 py-2.5 text-sm font-medium text-graphite shadow-2xs transition-colors hover:bg-pearl prismatic-border-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
                 >
                   <MessageCircle className="h-4 w-4 text-solar" aria-hidden="true" />
                   <span>Send on WhatsApp</span>
@@ -157,7 +157,7 @@ export function EstimateDock({
                 <button
                   type="button"
                   onClick={handleOpenInquiry}
-                  className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-graphite px-5 py-2.5 text-sm font-medium text-pearl shadow-sm transition-colors hover:bg-graphite/90 prismatic-border-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+                  className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-graphite px-5 py-2.5 text-sm font-medium text-pearl shadow-sm transition-colors hover:bg-graphite/90 prismatic-border-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
                 >
                   <Send className="h-4 w-4 text-solar" aria-hidden="true" />
                   <span>Get Detailed Quote</span>
@@ -281,8 +281,8 @@ export function EstimateDock({
             </div>
 
             {/* Bottom Summary + Primary CTAs */}
-            <div className="flex flex-col gap-4 border-t border-graphite/[0.08] pt-3.5 lg:flex-row lg:items-center lg:justify-between">
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <div className="flex flex-col gap-4 border-t border-graphite/[0.08] pt-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                 <div>
                   <span className="block text-xs font-medium text-slate-text">
                     Estimated Total
@@ -308,13 +308,13 @@ export function EstimateDock({
                 </div>
               </div>
 
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+              <div className="flex flex-col sm:flex-row lg:flex-col items-stretch gap-2.5">
                 <a
                   href={whatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={handleWhatsAppClick}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-graphite/15 bg-white px-4 py-2.5 text-sm font-medium text-graphite shadow-2xs transition-colors hover:bg-pearl prismatic-border-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-graphite/15 bg-white px-4 py-2.5 text-sm font-medium text-graphite shadow-2xs transition-colors hover:bg-pearl prismatic-border-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
                 >
                   <MessageCircle className="h-4 w-4 text-solar" aria-hidden="true" />
                   <span>Send on WhatsApp</span>
@@ -324,7 +324,7 @@ export function EstimateDock({
                 <button
                   type="button"
                   onClick={handleOpenInquiry}
-                  className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-graphite px-5 py-2.5 text-sm font-medium text-pearl shadow-sm transition-colors hover:bg-graphite/90 prismatic-border-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+                  className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-graphite px-5 py-2.5 text-sm font-medium text-pearl shadow-sm transition-colors hover:bg-graphite/90 prismatic-border-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
                 >
                   <Send className="h-4 w-4 text-solar" aria-hidden="true" />
                   <span>Get Detailed Quote</span>

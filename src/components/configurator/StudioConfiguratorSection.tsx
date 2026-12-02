@@ -283,29 +283,34 @@ export function StudioConfiguratorSection() {
           ) : null}
         </div>
 
-        {/* Interactive Service Board + Optional Extras */}
-        <StudioFloorMap
-          selectedStationIds={selectedStationIds}
-          selectedTierByFamily={selectedTierByFamily}
-          selectedAddonIds={selectedAddonIds}
-          inspectedStationId={inspectedStationId}
-          onToggleStation={handleToggleStation}
-          onInspectStation={handleInspectStation}
-          onSelectTier={handleSelectTier}
-          onToggleAddon={handleToggleAddon}
-        />
+        {/* Interactive Service Board + Side Estimate Column (zero overlap) */}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start lg:gap-7">
+          <div className="lg:col-span-8 min-w-0">
+            <StudioFloorMap
+              selectedStationIds={selectedStationIds}
+              selectedTierByFamily={selectedTierByFamily}
+              selectedAddonIds={selectedAddonIds}
+              inspectedStationId={inspectedStationId}
+              onToggleStation={handleToggleStation}
+              onInspectStation={handleInspectStation}
+              onSelectTier={handleSelectTier}
+              onToggleAddon={handleToggleAddon}
+            />
+          </div>
 
-        {/* Sticky Estimate Dock */}
-        <EstimateDock
-          quotation={quotation}
-          whatsappUrl={whatsappUrl}
-          selectedStationIds={selectedStationIds}
-          onRemoveStation={handleRemoveStation}
-          onRemoveAddon={handleRemoveAddon}
-          onInspectStation={handleInspectStation}
-          onClearAll={handleClearAll}
-          onOpenInquiryModal={handleOpenInquiryModal}
-        />
+          <div className="lg:col-span-4 lg:sticky lg:top-24 min-w-0">
+            <EstimateDock
+              quotation={quotation}
+              whatsappUrl={whatsappUrl}
+              selectedStationIds={selectedStationIds}
+              onRemoveStation={handleRemoveStation}
+              onRemoveAddon={handleRemoveAddon}
+              onInspectStation={handleInspectStation}
+              onClearAll={handleClearAll}
+              onOpenInquiryModal={handleOpenInquiryModal}
+            />
+          </div>
+        </div>
       </div>
 
       {/* Accessible Inquiry Modal with Lenis Scroll-Lock */}

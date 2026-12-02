@@ -73,17 +73,17 @@ export function HeroSection() {
     <section
       id="hero"
       ref={heroRef}
-      className="relative z-20 min-h-[92vh] md:min-h-screen flex items-center pt-24 pb-12 md:pt-28 md:pb-16 pointer-events-none"
+      className="relative z-20 min-h-[92vh] md:min-h-screen flex items-center pt-16 pb-8 md:pt-28 md:pb-16 pointer-events-none"
     >
       <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-10">
-        <div className="flex flex-col md:flex-row md:items-center gap-8 md:gap-10">
+        <div className="flex flex-col md:flex-row md:items-center gap-3 md:gap-10">
           {/* Left column (bottom on mobile when 3D is live so upper 3D card has zero collision) */}
           <div
             className={`w-full md:w-[52%] pointer-events-auto ${
               reducedMotion ? "order-1" : "order-2 md:order-1"
             }`}
           >
-            <div className="inline-flex items-center gap-2 rounded-full border border-graphite/12 bg-white/80 backdrop-blur-md px-3.5 py-1.5 mb-6 shadow-xs">
+            <div className="inline-flex items-center gap-2 rounded-full border border-graphite/12 bg-white/80 backdrop-blur-md px-3.5 py-1.5 mb-4 md:mb-6 shadow-xs">
               <span
                 className="inline-block h-2 w-2 rounded-full bg-solar"
                 aria-hidden="true"
@@ -93,17 +93,17 @@ export function HeroSection() {
               </span>
             </div>
 
-            <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.5rem] font-semibold leading-[1.06] tracking-[-0.025em] text-graphite mb-5">
+            <h1 className="font-display text-3xl sm:text-5xl lg:text-[3.5rem] font-semibold leading-[1.08] tracking-[-0.025em] text-graphite mb-3.5 md:mb-5">
               Digital Hardware, Web Systems &amp; Local Growth Built to Convert.
             </h1>
 
-            <p className="max-w-xl text-base sm:text-lg leading-relaxed text-slate-text mb-8">
+            <p className="max-w-xl text-sm sm:text-lg leading-relaxed text-slate-text mb-6 md:mb-8">
               From Gaya, Bihar to modern businesses across India — we engineer fast websites,
               contactless QR digital menus, tap-to-share NFC smart cards, print-ready identity,
               and Google Maps authority.
             </p>
 
-            <div className="flex flex-wrap items-center gap-3.5 mb-8">
+            <div className="flex flex-wrap items-center gap-3 mb-5 md:mb-8">
               <button
                 type="button"
                 onClick={handlePrimaryCta}
@@ -159,8 +159,8 @@ export function HeroSection() {
                 </div>
               </div>
             ) : (
-              <div className="min-h-[34dvh] sm:min-h-[38dvh] md:min-h-[440px] w-full flex flex-col items-center justify-end pointer-events-none">
-                <div className="glass-surface inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-slate-text shadow-xs">
+              <div className="min-h-[34dvh] sm:min-h-[36dvh] md:min-h-[440px] w-full flex flex-col items-center justify-end pointer-events-none">
+                <div className="hidden md:inline-flex glass-surface items-center gap-2 rounded-full px-3.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-slate-text shadow-xs">
                   <Nfc className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
                   <span>Interactive 3D NFC Hardware // Move Pointer to Tilt</span>
                 </div>
