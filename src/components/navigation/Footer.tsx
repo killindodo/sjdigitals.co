@@ -1,0 +1,183 @@
+"use client";
+
+import Link from "next/link";
+import type { MouseEvent } from "react";
+import {
+  ArrowUpRight,
+  Clock,
+  Code2,
+  Mail,
+  MapPin,
+  MessageCircle,
+  Phone,
+} from "lucide-react";
+import { BRAND_CONFIG } from "@/data/brand";
+import { trackStudioEvent } from "@/lib/analytics";
+import { useStudioRuntime } from "@/components/motion/StudioRuntimeProvider";
+import { SunEmblemMark } from "@/components/navigation/SunEmblemMark";
+
+const COPYRIGHT_YEAR = 2026;
+
+export function Footer() {
+  const { scrollToTarget } = useStudioRuntime();
+
+  const handleJump = (event: MouseEvent<HTMLAnchorElement>, target: string) => {
+    event.preventDefault();
+    scrollToTarget(target);
+  };
+
+  return (
+    <footer className="relative z-20 border-t border-graphite/10 bg-pearl/95 backdrop-blur-md pointer-events-auto">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10 py-12 md:py-16">
+        <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
+          <div className="md:col-span-5 space-y-4">
+            <div className="inline-flex items-center gap-2.5">
+              <SunEmblemMark size={26} />
+              <span className="font-display text-lg font-semibold tracking-tight text-graphite">
+                {BRAND_CONFIG.brandName}
+              </span>
+            </div>
+
+            <p className="max-w-md text-sm leading-relaxed text-slate-text">
+              Digital craft, tap-to-share NFC hardware, print identity, and Google Maps growth
+              engineered for ambitious businesses and institutions.
+            </p>
+
+            <div className="space-y-2 pt-1 text-xs text-slate-text">
+              <p className="font-mono uppercase tracking-[0.12em] text-graphite">
+                Operated by {BRAND_CONFIG.legalEntity}
+              </p>
+              <div className="flex items-center gap-2">
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-solar" aria-hidden="true" />
+                <span>{BRAND_CONFIG.location.label}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Clock className="h-3.5 w-3.5 shrink-0 text-solar" aria-hidden="true" />
+                <span>{BRAND_CONFIG.businessHours}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="md:col-span-4 space-y-4">
+            <h2 className="font-mono text-xs uppercase tracking-[0.16em] text-slate-text">
+              Direct Studio Desk
+            </h2>
+            <ul className="space-y-2.5 text-sm">
+              <li>
+                <a
+                  href={BRAND_CONFIG.whatsappBaseUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() =>
+                    trackStudioEvent("whatsapp_cta_click", { cta_location: "footer" })
+                  }
+                  className="inline-flex items-center gap-2 font-medium text-graphite hover:text-amber-700 transition-colors"
+                >
+                  <MessageCircle className="h-4 w-4 shrink-0 text-solar" aria-hidden="true" />
+                  <span>WhatsApp Studio Desk</span>
+                  <ArrowUpRight className="h-3.5 w-3.5 text-slate-text" aria-hidden="true" />
+                </a>
+              </li>
+              <li>
+                <a
+                  href={`tel:${BRAND_CONFIG.phoneE164}`}
+                  className="inline-flex items-center gap-2 font-mono text-xs sm:text-sm text-graphite hover:text-amber-700 transition-colors"
+                >
+                  <Phone className="h-4 w-4 shrink-0 text-solar" aria-hidden="true" />
+                  <span>{BRAND_CONFIG.phoneDisplay}</span>
+                </a>
+              </li>
+              <li>
+                <a
+                  href={`mailto:${BRAND_CONFIG.email}`}
+                  className="inline-flex items-center gap-2 text-sm text-graphite hover:text-amber-700 transition-colors break-all"
+                >
+                  <Mail className="h-4 w-4 shrink-0 text-solar" aria-hidden="true" />
+                  <span>{BRAND_CONFIG.email}</span>
+                </a>
+              </li>
+              <li>
+                <a
+                  href={BRAND_CONFIG.githubUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 font-mono text-xs text-slate-text hover:text-graphite transition-colors"
+                >
+                  <Code2 className="h-4 w-4 shrink-0 text-solar" aria-hidden="true" />
+                  <span>GitHub // killindodo</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+              </li>
+            </ul>
+          </div>
+
+          <div className="md:col-span-3 space-y-4">
+            <h2 className="font-mono text-xs uppercase tracking-[0.16em] text-slate-text">
+              Studio Navigation
+            </h2>
+            <ul className="space-y-2 text-sm text-slate-text">
+              <li>
+                <a
+                  href="#showcase"
+                  onClick={(e) => handleJump(e, "#showcase")}
+                  className="hover:text-graphite transition-colors"
+                >
+                  Hardware &amp; Service Showcase
+                </a>
+              </li>
+              <li>
+                <a
+                  href="#studio-map"
+                  onClick={(e) => handleJump(e, "#studio-map")}
+                  className="hover:text-graphite transition-colors"
+                >
+                  Interactive Studio Map
+                </a>
+              </li>
+              <li>
+                <a
+                  href="#selected-work"
+                  onClick={(e) => handleJump(e, "#selected-work")}
+                  className="hover:text-graphite transition-colors"
+                >
+                  Selected Work
+                </a>
+              </li>
+              <li className="pt-2 border-t border-graphite/10">
+                <Link
+                  href="/privacy-policy"
+                  className="hover:text-graphite transition-colors"
+                >
+                  Privacy Policy
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/terms"
+                  className="hover:text-graphite transition-colors"
+                >
+                  Terms of Service
+                </Link>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div className="mt-10 flex flex-col gap-3 border-t border-graphite/10 pt-6 text-xs text-slate-text sm:flex-row sm:items-center sm:justify-between">
+          <p>
+            &copy; {COPYRIGHT_YEAR} {BRAND_CONFIG.brandName}. Operated by{" "}
+            {BRAND_CONFIG.legalEntity}.
+          </p>
+          <div className="flex items-center gap-5">
+            <Link href="/privacy-policy" className="hover:text-graphite transition-colors">
+              Privacy Policy
+            </Link>
+            <Link href="/terms" className="hover:text-graphite transition-colors">
+              Terms of Service
+            </Link>
+          </div>
+        </div>
+      </div>
+    </footer>
+  );
+}
