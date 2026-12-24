@@ -46,7 +46,6 @@
 html {
   background-color: var(--bg-pearl);
   color: var(--ink-graphite);
-  scroll-behavior: smooth;
 }
 
 body {
@@ -122,6 +121,14 @@ body {
   .animate-aurora-a,
   .animate-aurora-b {
     animation: none;
+  }
+  .prismatic-border-hover:hover::before,
+  .prismatic-border-hover:focus-visible::before {
+    animation: none;
+  }
+  .soft-pill-btn:hover,
+  .soft-pill-btn:active {
+    transform: none;
   }
 }
 

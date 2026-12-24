@@ -181,7 +181,7 @@ export function SceneController() {
     );
     const dockUniformScale = scratch.dockScaleVec.x;
 
-    // 2. Hero NFC Card Seamless 3D Flight directly into Pedestal #2 Slot
+    // 2. Hero NFC Card Direct 3D Flight directly into Pedestal #2 Slot
     const heroGroup = heroGroupRef.current;
     const handoffActive = anim.heroWeight > 0.025 && postExit > 0.04;
 

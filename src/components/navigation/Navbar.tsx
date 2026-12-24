@@ -42,13 +42,11 @@ export function Navbar() {
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
-  const [activeNavId, setActiveNavId] = useState<string>("showcase");
+  const [activeNavId, setActiveNavId] = useState<string>("");
 
   useMotionValueEvent(scrollY, "change", (latest) => {
     const scrolledNow = latest > 36;
-    if (scrolledNow !== isScrolled) {
-      setIsScrolled(scrolledNow);
-    }
+    setIsScrolled((prev) => (prev === scrolledNow ? prev : scrolledNow));
   });
 
   useEffect(() => {
@@ -65,17 +63,22 @@ export function Navbar() {
   // Highlight active section pill dynamically as visitor scrolls
   useEffect(() => {
     if (typeof IntersectionObserver === "undefined") return;
+    const heroEl = document.querySelector("#hero");
     const elements = NAV_LINKS.map((link) => ({
       id: link.id,
       el: document.querySelector(link.sectionSelector),
     })).filter((entry): entry is { id: string; el: Element } => Boolean(entry.el));
 
-    if (elements.length === 0) return;
+    if (elements.length === 0 && !heroEl) return;
 
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
           if (entry.isIntersecting) {
+            if (heroEl && entry.target === heroEl) {
+              setActiveNavId("");
+              continue;
+            }
             const matched = elements.find((item) => item.el === entry.target);
             if (matched) {
               setActiveNavId(matched.id);
@@ -86,6 +89,7 @@ export function Navbar() {
       { rootMargin: "-35% 0px -45% 0px", threshold: 0.01 },
     );
 
+    if (heroEl) observer.observe(heroEl);
     elements.forEach(({ el }) => observer.observe(el));
     return () => observer.disconnect();
   }, []);
@@ -119,7 +123,7 @@ export function Navbar() {
           {/* Sculpted Emblem + Display Typography Brand Signature */}
           <a
             href="#hero"
-            onClick={(e) => handleNavJump(e, { id: "showcase", href: "#hero" })}
+            onClick={(e) => handleNavJump(e, { id: "", href: "#hero" })}
             data-cursor-label="HOME"
             className="group inline-flex items-center gap-3 rounded-2xl py-1 pr-2 text-graphite transition-transform duration-200 hover:scale-[1.01] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
           >
@@ -143,7 +147,7 @@ export function Navbar() {
                 <span className="font-display text-[13px] sm:text-[15.5px] font-bold tracking-[-0.03em] text-graphite leading-none">
                   Suryajyoti
                 </span>
-                <span className="hidden xs:inline-block sm:inline-block rounded-full border border-amber-500/35 bg-gradient-to-r from-amber-400/20 to-orange-400/20 px-1.5 py-0.5 font-mono text-[8.5px] font-bold uppercase tracking-[0.14em] text-amber-900">
+                <span className="hidden sm:inline-block rounded-full border border-amber-500/35 bg-gradient-to-r from-amber-400/20 to-orange-400/20 px-1.5 py-0.5 font-mono text-[8.5px] font-bold uppercase tracking-[0.14em] text-amber-900">
                   Digitals
                 </span>
               </span>
@@ -168,6 +172,7 @@ export function Navbar() {
                 <a
                   key={item.href}
                   href={item.href}
+                  aria-current={isActive ? "location" : undefined}
                   onClick={(e) => handleNavJump(e, item)}
                   className={`relative rounded-full px-4 py-2 font-display text-[11.5px] font-medium tracking-[-0.01em] transition-colors prismatic-border-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite ${
                     isActive
@@ -230,17 +235,25 @@ export function Navbar() {
             className="md:hidden border-t border-white/50 bg-pearl/78 backdrop-blur-2xl rounded-b-[26px] px-4 py-4 shadow-lg"
           >
             <nav aria-label="Mobile studio navigation" className="flex flex-col gap-1.5">
-              {NAV_LINKS.map((item) => (
-                <a
-                  key={item.href}
-                  href={item.href}
-                  onClick={(e) => handleNavJump(e, item)}
-                  className="soft-pill-btn prismatic-border-hover flex items-center justify-between px-4 py-3 font-display text-xs font-medium text-graphite hover:bg-white/65"
-                >
-                  <span>{item.label}</span>
-                  <ArrowUpRight className="h-4 w-4 text-solar" aria-hidden="true" />
-                </a>
-              ))}
+              {NAV_LINKS.map((item) => {
+                const isActive = activeNavId === item.id;
+                return (
+                  <a
+                    key={item.href}
+                    href={item.href}
+                    aria-current={isActive ? "location" : undefined}
+                    onClick={(e) => handleNavJump(e, item)}
+                    className={`soft-pill-btn prismatic-border-hover flex items-center justify-between px-4 py-3 font-display text-xs font-medium ${
+                      isActive
+                        ? "bg-graphite text-pearl"
+                        : "text-graphite hover:bg-white/65"
+                    }`}
+                  >
+                    <span>{item.label}</span>
+                    <ArrowUpRight className="h-4 w-4 text-solar" aria-hidden="true" />
+                  </a>
+                );
+              })}
               <button
                 type="button"
                 onClick={() => handleCtaClick("navbar_mobile")}

@@ -201,7 +201,7 @@ export function Footer() {
             <button
               type="button"
               onClick={openFollowUpPopup}
-              className="inline-flex min-h-[36px] items-center gap-1.5 font-medium text-graphite hover:text-solar transition-colors cursor-pointer"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-1 font-medium text-graphite hover:text-solar transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
             >
               <PhoneCall className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
               <span>Request Callback</span>
@@ -209,25 +209,25 @@ export function Footer() {
             <button
               type="button"
               onClick={openCookiePreferences}
-              className="inline-flex min-h-[36px] items-center hover:text-graphite transition-colors cursor-pointer"
+              className="inline-flex min-h-[40px] items-center rounded-lg px-1 hover:text-graphite transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
             >
               Cookie Preferences
             </button>
             <Link
               href="/privacy-policy"
-              className="inline-flex min-h-[36px] items-center hover:text-graphite transition-colors"
+              className="inline-flex min-h-[40px] items-center rounded-lg px-1 hover:text-graphite transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
             >
               Privacy Policy
             </Link>
             <Link
               href="/terms"
-              className="inline-flex min-h-[36px] items-center hover:text-graphite transition-colors"
+              className="inline-flex min-h-[40px] items-center rounded-lg px-1 hover:text-graphite transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
             >
               Terms of Service
             </Link>
             <Link
               href="/admin"
-              className="inline-flex min-h-[36px] items-center gap-1 hover:text-graphite transition-colors"
+              className="inline-flex min-h-[40px] items-center gap-1 rounded-lg px-1 hover:text-graphite transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
             >
               <Lock className="h-3 w-3 text-slate-text" aria-hidden="true" />
               <span>Owner Admin</span>

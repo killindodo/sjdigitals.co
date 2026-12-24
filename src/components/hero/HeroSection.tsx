@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import Image from "next/image";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
@@ -161,12 +162,13 @@ export function HeroSection() {
             {reducedMotion ? (
               <div className="pointer-events-auto w-full max-w-[390px]">
                 <div className="rounded-2xl border border-graphite/15 bg-graphite p-2.5 shadow-xl transition-transform duration-300 ease-out hover:-translate-y-1 hover:-rotate-1 prismatic-border-hover">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                  <Image
                     src="/textures/nfc-card-front.webp"
                     alt="Suryajyoti Digitals matte-graphite tap-to-share NFC smart card preview"
                     width={1200}
                     height={756}
+                    priority
+                    sizes="(max-width: 768px) 92vw, 390px"
                     className="w-full h-auto rounded-xl object-cover"
                   />
                 </div>

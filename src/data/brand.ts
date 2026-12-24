@@ -124,8 +124,8 @@ export const VISUAL_TOKENS: VisualTokens = {
     prismaticGradient: "linear-gradient(135deg, #38BDF8 0%, #A855F7 50%, #F59E0B 100%)",
   },
   typography: {
-    display: "Space Grotesk",
-    sans: "Inter",
+    display: "Unbounded",
+    sans: "Plus Jakarta Sans",
     mono: "JetBrains Mono",
   },
   motion: {
