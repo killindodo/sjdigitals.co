@@ -24,12 +24,11 @@ export interface SpecHudProps {
 const SPATIAL_VARIANTS = {
   enter: (dir: number) => ({
     opacity: 0,
-    x: dir * 38,
-    y: 10,
-    rotateX: -12,
-    rotateY: dir * 8,
-    scale: 0.965,
-    filter: "blur(7px)",
+    x: dir * 28,
+    y: 8,
+    rotateX: -8,
+    rotateY: dir * 6,
+    scale: 0.98,
   }),
   center: {
     opacity: 1,
@@ -38,16 +37,14 @@ const SPATIAL_VARIANTS = {
     rotateX: 0,
     rotateY: 0,
     scale: 1,
-    filter: "blur(0px)",
   },
   exit: (dir: number) => ({
     opacity: 0,
-    x: dir * -38,
-    y: -8,
-    rotateX: 10,
-    rotateY: dir * -8,
-    scale: 0.97,
-    filter: "blur(6px)",
+    x: dir * -28,
+    y: -6,
+    rotateX: 6,
+    rotateY: dir * -6,
+    scale: 0.98,
   }),
 };
 

@@ -994,7 +994,7 @@ export function VideoGrid({ onSelectStation }: VideoGridProps = {}) {
         </ScrollReveal>
 
         {/* Plain-English Category Filter Bar + View Switcher */}
-        <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="mb-8 flex flex-col gap-3.5">
           <div
             role="group"
             aria-label="Filter portfolio work by category"
@@ -1030,64 +1030,69 @@ export function VideoGrid({ onSelectStation }: VideoGridProps = {}) {
             })}
           </div>
 
-          <div
-            role="group"
-            aria-label="Showcase layout mode"
-            className="glass-surface inline-flex self-start items-center gap-1 rounded-xl p-1 shadow-2xs overflow-x-auto max-w-full"
-          >
-            {(
-              [
-                ["constellation", "Constellation"],
-                ["exhibition", "Spatial Shelf"],
-                ["vault", "Depth Wall"],
-                ["rotary", "Rotary Stage"],
-                ["grid", "All Grid"],
-              ] as const
-            ).map(([mode, label]) => (
-              <button
-                key={mode}
-                type="button"
-                aria-pressed={showcaseMode === mode}
-                onClick={() => setShowcaseMode(mode)}
-                className={`min-h-[36px] shrink-0 whitespace-nowrap rounded-lg px-3 py-1 font-mono text-[11px] uppercase tracking-[0.08em] transition-colors cursor-pointer ${
-                  showcaseMode === mode
-                    ? "bg-graphite text-pearl"
-                    : "text-slate-text hover:text-graphite"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-slate-text">
+              View Mode
+            </span>
+            <div
+              role="group"
+              aria-label="Showcase layout mode"
+              className="glass-surface inline-flex flex-wrap items-center gap-1 rounded-xl p-1 shadow-2xs"
+            >
+              {(
+                [
+                  ["constellation", "Constellation"],
+                  ["exhibition", "Spatial Shelf"],
+                  ["vault", "Depth Wall"],
+                  ["rotary", "Rotary Stage"],
+                  ["grid", "All Grid"],
+                ] as const
+              ).map(([mode, label]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={showcaseMode === mode}
+                  onClick={() => setShowcaseMode(mode)}
+                  className={`min-h-[36px] shrink-0 whitespace-nowrap rounded-lg px-3.5 py-1 font-mono text-[11px] uppercase tracking-[0.08em] transition-colors cursor-pointer ${
+                    showcaseMode === mode
+                      ? "bg-graphite text-pearl"
+                      : "text-slate-text hover:text-graphite"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
         {showcaseMode === "constellation" && allFilteredItems.length > 0 ? (
-          <ScrollReveal delay={0.04} className="mb-10">
+          <div className="mb-10">
             <SpatialConstellation
               key={`constellation-${activeFilter}`}
               items={allFilteredItems}
               reducedMotion={reducedMotion}
               onScopeStation={handleScopeStation}
             />
-          </ScrollReveal>
+          </div>
         ) : null}
 
         {showcaseMode === "exhibition" && allFilteredItems.length > 0 ? (
-          <ScrollReveal delay={0.04} className="mb-10">
+          <div className="mb-10">
             <SpatialExhibition
               key={`exhibition-${activeFilter}`}
               items={allFilteredItems}
               reducedMotion={reducedMotion}
               onScopeStation={handleScopeStation}
             />
-          </ScrollReveal>
+          </div>
         ) : null}
 
         {/* Motion Master Video Cards (shown in alternate views; unified inside Constellation & Spatial Shelf) */}
         {showcaseMode !== "constellation" &&
         showcaseMode !== "exhibition" &&
         filteredVideos.length > 0 ? (
-          <ScrollReveal delay={0.05} className="mb-10">
+          <div className="mb-10">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <p className="font-mono text-xs uppercase tracking-[0.16em] text-slate-text">
                 3D Logo &amp; Brand Videos
@@ -1112,14 +1117,14 @@ export function VideoGrid({ onSelectStation }: VideoGridProps = {}) {
                 ),
               }))}
             />
-          </ScrollReveal>
+          </div>
         ) : null}
 
         {/* Alternate Views: Rotary Stage, Depth Wall & Grid */}
         {showcaseMode !== "constellation" &&
         showcaseMode !== "exhibition" &&
         rotaryShowcaseItems.length > 0 ? (
-          <ScrollReveal delay={0.08} className="mb-10">
+          <div className="mb-10">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <p className="font-mono text-xs uppercase tracking-[0.16em] text-slate-text">
                 Live Client Websites &amp; Brand Showcase
@@ -1194,7 +1199,7 @@ export function VideoGrid({ onSelectStation }: VideoGridProps = {}) {
                 ) : null}
               </>
             )}
-          </ScrollReveal>
+          </div>
         ) : null}
       </div>
     </section>

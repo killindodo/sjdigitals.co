@@ -25,11 +25,11 @@ export function ScrollReveal({
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: yOffset, filter: "blur(6px)" }}
-      whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-      viewport={{ once: true, amount: 0.12 }}
+      initial={{ opacity: 0, y: yOffset }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: "some" }}
       transition={{
-        duration: 0.55,
+        duration: 0.45,
         delay,
         ease: [0.16, 1, 0.3, 1],
       }}

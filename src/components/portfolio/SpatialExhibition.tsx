@@ -501,7 +501,7 @@ export function SpatialExhibition({
           <div
             role="listbox"
             aria-label="Select a project to inspect"
-            className="flex lg:flex-col gap-2 overflow-x-auto lg:overflow-y-auto lg:max-h-[620px] pb-2 lg:pb-0 lg:pr-1 snap-x lg:snap-none"
+            className="flex lg:flex-col gap-2 overflow-x-auto lg:overflow-x-hidden lg:overflow-y-auto lg:max-h-[620px] pb-2 lg:pb-0 lg:pr-2.5 snap-x lg:snap-none"
           >
             {items.map((item, idx) => {
               const isSelected = idx === safeIndex;
@@ -518,9 +518,9 @@ export function SpatialExhibition({
                       selectIndex(idx);
                     }
                   }}
-                  className={`relative shrink-0 lg:shrink w-[230px] lg:w-full snap-start flex items-center gap-3 rounded-2xl border p-2.5 text-left transition-all duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite ${
+                  className={`relative shrink-0 lg:shrink w-[230px] lg:w-full min-w-0 snap-start flex items-center gap-3 rounded-2xl border p-2.5 text-left transition-all duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite ${
                     isSelected
-                      ? "border-graphite/20 bg-graphite text-pearl shadow-[0_14px_28px_-12px_rgba(17,19,24,0.45)] lg:translate-x-1.5"
+                      ? "border-graphite/20 bg-graphite text-pearl shadow-[0_14px_28px_-12px_rgba(17,19,24,0.45)] lg:translate-x-1"
                       : "border-white/70 bg-white/62 text-graphite hover:bg-white/90 hover:border-graphite/15"
                   }`}
                 >
