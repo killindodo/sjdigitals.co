@@ -205,9 +205,9 @@ export function RotaryPortfolioDeck({
     }
   };
 
-  // Precompute clean 3-slot orbital depth (-1, 0, +1 around activeIndex) so adjacent previews never stack or bleed
+  // Precompute clean 5-slot curved orbital arc (-2, -1, 0, +1, +2) for richer spatial depth
   const orbitalSlots = useMemo(() => {
-    const maxVisibleRadius = count >= 3 ? 1 : 0;
+    const maxVisibleRadius = count >= 5 ? 2 : count >= 3 ? 1 : 0;
     return items
       .map((item, idx) => {
         const offset = getCircularOffset(idx, activeIndex, count);
@@ -249,12 +249,13 @@ export function RotaryPortfolioDeck({
       aria-label={heading}
       className="glass-surface relative rounded-3xl p-4 sm:p-6 lg:p-7 shadow-[0_28px_72px_rgba(17,19,24,0.14)] overflow-hidden"
     >
-      {/* Dynamic Showroom Aura Wash matching active portfolio discipline */}
-      <motion.div
+      {/* Dynamic Showroom Aura Wash (feathered radial gradient — zero blur-3xl GPU overhead) */}
+      <div
         aria-hidden="true"
-        animate={{ backgroundColor: glowColor }}
-        transition={{ duration: 0.6 }}
-        className="pointer-events-none absolute -top-24 left-1/2 h-56 w-[80%] -translate-x-1/2 rounded-full blur-3xl opacity-75"
+        className="pointer-events-none absolute -top-24 left-1/2 h-64 w-[90%] -translate-x-1/2 rounded-full opacity-80 transition-colors duration-500"
+        style={{
+          background: `radial-gradient(ellipse at center, ${glowColor} 0%, transparent 70%)`,
+        }}
       />
 
       {/* Top Rotary Showroom Telemetry & Controls */}
@@ -390,12 +391,15 @@ export function RotaryPortfolioDeck({
         >
           <AnimatePresence initial={false}>
             {orbitalSlots.map(({ item, idx, offset }) => {
+              const absOffset = Math.abs(offset);
               const isCenter = offset === 0;
-              const xOffsetPx = offset * 415;
-              const targetScale = isCenter ? 1 : 0.74;
-              const targetRotateY = isCenter ? 0 : offset * -18;
-              const targetOpacity = isCenter ? 1 : 0.88;
-              const targetZ = isCenter ? 30 : 20;
+              const isOuter = absOffset === 2;
+              const xOffsetPx = isCenter ? 0 : offset * (isOuter ? 295 : 375);
+              const yOffsetPx = isCenter ? 0 : isOuter ? 26 : 10;
+              const targetScale = isCenter ? 1 : isOuter ? 0.56 : 0.76;
+              const targetRotateY = isCenter ? 0 : offset * (isOuter ? -16 : -22);
+              const targetOpacity = isCenter ? 1 : isOuter ? 0.55 : 0.86;
+              const targetZ = isCenter ? 30 : isOuter ? 10 : 20;
 
               return (
                 <motion.div
@@ -405,14 +409,16 @@ export function RotaryPortfolioDeck({
                       ? false
                       : {
                           opacity: 0,
-                          x: xOffsetPx + (offset >= 0 ? 120 : -120),
-                          scale: targetScale * 0.85,
+                          x: xOffsetPx + (offset >= 0 ? 110 : -110),
+                          y: yOffsetPx,
+                          scale: targetScale * 0.86,
                           rotateY: targetRotateY,
                         }
                   }
                   animate={{
                     opacity: targetOpacity,
                     x: xOffsetPx,
+                    y: yOffsetPx,
                     scale: targetScale,
                     rotateY: reducedMotion ? 0 : targetRotateY,
                     zIndex: targetZ,
@@ -422,7 +428,7 @@ export function RotaryPortfolioDeck({
                       ? undefined
                       : {
                           opacity: 0,
-                          scale: 0.7,
+                          scale: 0.6,
                         }
                   }
                   transition={
@@ -430,9 +436,9 @@ export function RotaryPortfolioDeck({
                       ? { duration: 0.01 }
                       : {
                           type: "spring",
-                          stiffness: 210,
+                          stiffness: 220,
                           damping: 26,
-                          mass: 0.92,
+                          mass: 0.9,
                         }
                   }
                   style={{
@@ -443,19 +449,21 @@ export function RotaryPortfolioDeck({
                         ? "perspective(1100px) rotateX(var(--rotary-rx, 0deg)) rotateY(var(--rotary-ry, 0deg))"
                         : undefined,
                   }}
-                  className={`absolute top-1/2 -translate-y-1/2 w-[calc(100%-0.5rem)] max-w-[530px] sm:max-w-[545px] ${
+                  className={`absolute top-1/2 -translate-y-1/2 w-[calc(100%-0.5rem)] max-w-[530px] sm:max-w-[545px] will-change-transform ${
                     isCenter
                       ? "pointer-events-auto"
-                      : "hidden md:block pointer-events-auto"
+                      : isOuter
+                        ? "hidden xl:block pointer-events-auto"
+                        : "hidden md:block pointer-events-auto"
                   }`}
                 >
-                  {/* Ambient radial aura halo strictly behind centered card */}
+                  {/* Ambient radial aura halo strictly behind centered card (zero blur-xl GPU overhead) */}
                   {isCenter ? (
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none absolute -inset-3 rounded-[28px] blur-xl transition-colors duration-500"
+                      className="pointer-events-none absolute -inset-4 rounded-[32px] transition-colors duration-500"
                       style={{
-                        background: `radial-gradient(340px circle at var(--rotary-mx, 50%) var(--rotary-my, 42%), ${glowColor}, transparent 72%)`,
+                        background: `radial-gradient(360px circle at var(--rotary-mx, 50%) var(--rotary-my, 42%), ${glowColor}, transparent 72%)`,
                       }}
                     />
                   ) : null}
@@ -463,8 +471,8 @@ export function RotaryPortfolioDeck({
                   <div
                     className={`relative rounded-2xl overflow-hidden transition-shadow duration-300 ${
                       isCenter
-                        ? "bg-pearl/95 backdrop-blur-2xl ring-1 ring-white/90 shadow-[0_28px_68px_rgba(17,19,24,0.20)]"
-                        : "bg-pearl/92 backdrop-blur-xl ring-1 ring-graphite/10 shadow-[0_18px_40px_rgba(17,19,24,0.12)]"
+                        ? "bg-pearl ring-1 ring-white/95 shadow-[0_28px_68px_rgba(17,19,24,0.22)]"
+                        : "bg-pearl/95 ring-1 ring-graphite/10 shadow-[0_18px_40px_rgba(17,19,24,0.12)]"
                     }`}
                   >
                     {renderCard(item, {
@@ -478,7 +486,7 @@ export function RotaryPortfolioDeck({
                         type="button"
                         onClick={() => jumpToIndex(idx)}
                         aria-label={`Focus ${item.title} in spotlight`}
-                        className="absolute inset-0 z-20 cursor-pointer bg-gradient-to-t from-pearl/15 via-transparent to-transparent transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+                        className="absolute inset-0 z-20 cursor-pointer bg-gradient-to-t from-pearl/18 via-transparent to-transparent transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
                       />
                     ) : null}
                   </div>
@@ -489,9 +497,31 @@ export function RotaryPortfolioDeck({
         </div>
       </div>
 
+      {/* Hardware Orbital Scrubber Dial */}
+      {count > 1 ? (
+        <div className="relative z-20 mt-2 flex items-center gap-3 px-2 sm:px-6">
+          <span className="font-mono text-[11px] tabular-nums text-slate-text shrink-0">
+            01
+          </span>
+          <input
+            type="range"
+            min={0}
+            max={count - 1}
+            step={1}
+            value={activeIndex}
+            aria-label="Scrub orbital portfolio stage"
+            onChange={(e) => jumpToIndex(Number(e.target.value))}
+            className="w-full h-1.5 rounded-full appearance-none bg-graphite/12 accent-solar cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-graphite"
+          />
+          <span className="font-mono text-[11px] tabular-nums text-slate-text shrink-0">
+            {String(count).padStart(2, "0")}
+          </span>
+        </div>
+      ) : null}
+
       {/* Bottom Frosted Dock with Clean Non-Truncated Titles & Spring Active Pill */}
       {count > 1 ? (
-        <div className="relative z-20 mt-4 pt-5 border-t border-graphite/10 flex flex-wrap items-center justify-center gap-2">
+        <div className="relative z-20 mt-4 pt-4 border-t border-graphite/10 flex flex-wrap items-center justify-center gap-2">
           {items.map((item, idx) => {
             const isSelected = idx === activeIndex;
             const dockLabel = DOCK_SHORT_TITLES[item.id] ?? item.title;

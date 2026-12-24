@@ -37,6 +37,8 @@ import { useStudioRuntime } from "@/components/motion/StudioRuntimeProvider";
 import { useStudioSite } from "@/components/studio/StudioSiteContext";
 import { ScrollReveal } from "@/components/motion/ScrollReveal";
 import { RotaryPortfolioDeck } from "@/components/portfolio/RotaryPortfolioDeck";
+import { SpatialReelStage } from "@/components/portfolio/SpatialReelStage";
+import { SpatialVaultWall } from "@/components/portfolio/SpatialVaultWall";
 
 export type PortfolioFilterKey =
   | "all"
@@ -838,7 +840,7 @@ export function VideoGrid({ onSelectStation }: VideoGridProps = {}) {
     [config.hiddenPortfolioIds],
   );
   const [activeFilter, setActiveFilter] = useState<PortfolioFilterKey>("all");
-  const [showcaseMode, setShowcaseMode] = useState<"rotary" | "grid">("rotary");
+  const [showcaseMode, setShowcaseMode] = useState<"rotary" | "vault" | "grid">("rotary");
 
   useEffect(() => {
     const target = sectionRef.current;
@@ -1032,20 +1034,23 @@ export function VideoGrid({ onSelectStation }: VideoGridProps = {}) {
               </span>
             </div>
 
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-              {filteredVideos.map((videoItem) => (
-                <PortfolioVideoCard
-                  key={videoItem.id}
-                  item={videoItem}
-                  reducedMotion={reducedMotion}
-                  onScopeStation={handleScopeStation}
-                />
-              ))}
-            </div>
+            <SpatialReelStage
+              reducedMotion={reducedMotion}
+              items={filteredVideos.map((videoItem) => ({
+                id: videoItem.id,
+                node: (
+                  <PortfolioVideoCard
+                    item={videoItem}
+                    reducedMotion={reducedMotion}
+                    onScopeStation={handleScopeStation}
+                  />
+                ),
+              }))}
+            />
           </ScrollReveal>
         ) : null}
 
-        {/* Interactive Rotary Client Showcase & Grid Toggle */}
+        {/* Interactive Rotary Client Showcase, Spatial Depth Wall & Grid Toggle */}
         {rotaryShowcaseItems.length > 0 ? (
           <ScrollReveal delay={0.08} className="mb-10">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -1068,6 +1073,18 @@ export function VideoGrid({ onSelectStation }: VideoGridProps = {}) {
                   }`}
                 >
                   Rotary Stage
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={showcaseMode === "vault"}
+                  onClick={() => setShowcaseMode("vault")}
+                  className={`min-h-[36px] rounded-lg px-3 py-1 font-mono text-[11px] uppercase tracking-[0.1em] transition-colors cursor-pointer ${
+                    showcaseMode === "vault"
+                      ? "bg-graphite text-pearl"
+                      : "text-slate-text hover:text-graphite"
+                  }`}
+                >
+                  Depth Wall
                 </button>
                 <button
                   type="button"
@@ -1097,6 +1114,13 @@ export function VideoGrid({ onSelectStation }: VideoGridProps = {}) {
                     onScopeStation={handleScopeStation}
                   />
                 )}
+              />
+            ) : showcaseMode === "vault" ? (
+              <SpatialVaultWall
+                key={`vault-${activeFilter}`}
+                items={rotaryShowcaseItems}
+                reducedMotion={reducedMotion}
+                onScopeStation={handleScopeStation}
               />
             ) : (
               <>
