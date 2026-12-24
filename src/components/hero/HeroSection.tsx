@@ -81,7 +81,7 @@ export function HeroSection() {
     <section
       id="hero"
       ref={heroRef}
-      className="relative z-20 min-h-[92vh] md:min-h-screen flex items-center pt-16 pb-8 md:pt-28 md:pb-16 pointer-events-none"
+      className="relative z-20 min-h-[92vh] md:min-h-screen flex items-center pt-16 pb-8 md:pt-24 md:pb-10 pointer-events-none"
     >
       <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-10">
         <div className="flex flex-col md:flex-row md:items-center gap-3 md:gap-10">
@@ -95,11 +95,11 @@ export function HeroSection() {
                 ? undefined
                 : { y: heroContentY, opacity: heroContentOpacity }
             }
-            className={`w-full md:w-[52%] pointer-events-auto ${
+            className={`w-full md:w-[54%] pointer-events-auto ${
               reducedMotion ? "order-1" : "order-2 md:order-1"
             }`}
           >
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/60 bg-white/45 backdrop-blur-xl px-3.5 py-1.5 mb-4 md:mb-6 shadow-xs">
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/60 bg-white/45 backdrop-blur-xl px-3.5 py-1.5 mb-3.5 md:mb-4 shadow-xs">
               <span
                 className="inline-block h-2 w-2 rounded-full bg-solar"
                 aria-hidden="true"
@@ -109,17 +109,17 @@ export function HeroSection() {
               </span>
             </div>
 
-            <h1 className="font-display font-semibold text-[clamp(2rem,5.2vw,4.25rem)] leading-[1.04] tracking-[-0.03em] text-balance text-graphite mb-3.5 md:mb-5">
+            <h1 className="font-display font-semibold text-[clamp(1.9rem,4.05vw,3.6rem)] leading-[1.05] tracking-[-0.03em] text-balance text-graphite mb-3 md:mb-4">
               Digital Hardware, Web Systems &amp; Local Growth Built to Convert.
             </h1>
 
-            <p className="max-w-xl text-sm sm:text-lg leading-relaxed text-slate-text mb-6 md:mb-8">
+            <p className="max-w-xl text-sm sm:text-base leading-relaxed text-slate-text mb-5 md:mb-6">
               From Gaya, Bihar to modern businesses across India — we engineer fast websites,
               contactless QR digital menus, tap-to-share NFC smart cards, print-ready identity,
               and Google Maps authority.
             </p>
 
-            <div className="flex flex-wrap items-center gap-3 mb-5 md:mb-8">
+            <div className="flex flex-wrap items-center gap-3 mb-4 md:mb-5">
               <button
                 type="button"
                 onClick={handlePrimaryCta}
@@ -155,7 +155,7 @@ export function HeroSection() {
 
           {/* Right column (upper stage on mobile when 3D is live, right half on desktop) */}
           <div
-            className={`w-full md:w-[48%] flex flex-col items-center justify-center ${
+            className={`w-full md:w-[46%] flex flex-col items-center justify-center ${
               reducedMotion ? "order-2" : "order-1 md:order-2"
             }`}
           >

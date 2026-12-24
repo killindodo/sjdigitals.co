@@ -227,6 +227,7 @@ export function Footer() {
             </Link>
             <Link
               href="/admin"
+              prefetch={false}
               className="inline-flex min-h-[40px] items-center gap-1 rounded-lg px-1 hover:text-graphite transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
             >
               <Lock className="h-3 w-3 text-slate-text" aria-hidden="true" />

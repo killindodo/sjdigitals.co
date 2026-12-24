@@ -119,13 +119,13 @@ export function Navbar() {
             : "max-w-6xl bg-white/44 shadow-[0_12px_34px_rgba(17,19,24,0.08),inset_0_1px_0_rgba(255,255,255,0.8)]"
         }`}
       >
-        <div className="flex h-[64px] sm:h-[70px] items-center justify-between gap-3 px-3.5 sm:px-5">
+        <div className="flex h-[64px] sm:h-[70px] items-center justify-between gap-2 sm:gap-3 px-3 sm:px-5">
           {/* Sculpted Emblem + Display Typography Brand Signature */}
           <a
             href="#hero"
             onClick={(e) => handleNavJump(e, { id: "", href: "#hero" })}
             data-cursor-label="HOME"
-            className="group inline-flex items-center gap-3 rounded-2xl py-1 pr-2 text-graphite transition-transform duration-200 hover:scale-[1.01] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+            className="group inline-flex min-w-0 items-center gap-2 sm:gap-3 rounded-2xl py-1 pr-1 sm:pr-2 text-graphite transition-transform duration-200 hover:scale-[1.01] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
           >
             <div className="relative flex items-center justify-center shrink-0">
               <span
@@ -138,25 +138,27 @@ export function Navbar() {
                 width={800}
                 height={333}
                 priority
-                className="relative h-10 sm:h-11 w-auto object-contain shrink-0"
+                className="relative h-9 sm:h-11 w-auto object-contain shrink-0"
               />
             </div>
 
-            <span className="flex flex-col border-l border-graphite/12 pl-3">
+            <span className="flex min-w-0 flex-col border-l border-graphite/12 pl-2 sm:pl-3">
               <span className="flex items-center gap-1.5">
-                <span className="font-display text-[13px] sm:text-[15.5px] font-bold tracking-[-0.03em] text-graphite leading-none">
+                <span className="font-display text-[13px] sm:text-[15.5px] font-bold tracking-[-0.03em] text-graphite leading-none truncate">
                   Suryajyoti
                 </span>
                 <span className="hidden sm:inline-block rounded-full border border-amber-500/35 bg-gradient-to-r from-amber-400/20 to-orange-400/20 px-1.5 py-0.5 font-mono text-[8.5px] font-bold uppercase tracking-[0.14em] text-amber-900">
                   Digitals
                 </span>
               </span>
-              <span className="mt-1 flex items-center gap-1.5 font-mono text-[8.5px] sm:text-[9.5px] font-medium uppercase tracking-[0.16em] text-slate-text leading-none whitespace-nowrap">
+              <span className="mt-1 flex items-center gap-1.5 font-mono text-[8.5px] sm:text-[9.5px] font-medium uppercase tracking-[0.12em] sm:tracking-[0.16em] text-slate-text leading-none whitespace-nowrap truncate">
                 <span
-                  className="inline-block h-1.5 w-1.5 rounded-full bg-solar"
+                  className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-solar"
                   aria-hidden="true"
                 />
-                <span>Spatial Studio // Gaya</span>
+                <span className="truncate">
+                  Spatial Studio<span className="hidden sm:inline">{" // Gaya"}</span>
+                </span>
               </span>
             </span>
           </a>

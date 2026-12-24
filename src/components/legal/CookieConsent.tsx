@@ -154,7 +154,7 @@ export function CookieConsent() {
       role="dialog"
       aria-label="Cookie and analytics preferences"
       aria-live="polite"
-      className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 z-[95] sm:w-full sm:max-w-[440px] rounded-2xl border border-graphite/15 bg-pearl/95 p-4 sm:p-5 shadow-[0_24px_60px_rgba(24,25,27,0.18)] backdrop-blur-xl prismatic-border"
+      className="fixed bottom-4 left-4 right-4 sm:right-auto sm:left-5 z-[95] sm:w-full sm:max-w-[400px] rounded-2xl border border-graphite/15 bg-pearl/95 p-4 sm:p-5 shadow-[0_24px_60px_rgba(24,25,27,0.18)] backdrop-blur-xl prismatic-border"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-3">
