@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { isRequestAdminAuthorized } from "@/lib/adminAuth";
+import { isRequestAdminAuthorized, isSameOriginRequest } from "@/lib/adminAuth";
 import { updateSiteConfig, type StudioSiteConfig } from "@/lib/studioDb";
 import { sanitizeText } from "@/lib/validation";
 
@@ -41,6 +41,13 @@ const SiteConfigSchema = z.object({
 });
 
 export async function PUT(request: Request): Promise<Response> {
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json(
+      { ok: false, error: "Forbidden cross-origin request." },
+      { status: 403, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
   if (!isRequestAdminAuthorized(request)) {
     return NextResponse.json(
       { ok: false, error: "Unauthorized." },

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { isRequestAdminAuthorized } from "@/lib/adminAuth";
+import { isRequestAdminAuthorized, isSameOriginRequest } from "@/lib/adminAuth";
 import { deleteLead, updateLeadStatus } from "@/lib/studioDb";
 
 const PatchLeadSchema = z.object({
@@ -11,6 +11,13 @@ export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> },
 ): Promise<Response> {
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json(
+      { ok: false, error: "Forbidden cross-origin request." },
+      { status: 403, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
   if (!isRequestAdminAuthorized(request)) {
     return NextResponse.json(
       { ok: false, error: "Unauthorized." },
@@ -53,6 +60,13 @@ export async function DELETE(
   request: Request,
   context: { params: Promise<{ id: string }> },
 ): Promise<Response> {
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json(
+      { ok: false, error: "Forbidden cross-origin request." },
+      { status: 403, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
   if (!isRequestAdminAuthorized(request)) {
     return NextResponse.json(
       { ok: false, error: "Unauthorized." },

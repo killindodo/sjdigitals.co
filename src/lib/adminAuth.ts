@@ -11,6 +11,9 @@ function getSigningSecret(): string | null {
   const explicit = process.env.STUDIO_SESSION_SECRET?.trim();
   if (explicit && explicit.length >= 16) return explicit;
 
+  // Never silently derive session keys from the passcode in production.
+  if (process.env.NODE_ENV === "production") return null;
+
   const passcode = process.env.STUDIO_ADMIN_PASSCODE?.trim();
   if (passcode) {
     return crypto
@@ -105,6 +108,27 @@ function readCookieFromHeader(cookieHeader: string | null, name: string): string
 export function isRequestAdminAuthorized(request: Request): boolean {
   const token = readCookieFromHeader(request.headers.get("cookie"), ADMIN_COOKIE_NAME);
   return verifyAdminSessionToken(token);
+}
+
+/**
+ * Defense-in-depth CSRF check: when a browser sends an Origin header on
+ * state-changing admin requests, require it to match the request host.
+ */
+export function isSameOriginRequest(request: Request): boolean {
+  const origin = request.headers.get("origin");
+  if (!origin) return true;
+
+  const hostHeader =
+    request.headers.get("x-forwarded-host")?.split(",")[0]?.trim() ||
+    request.headers.get("host")?.trim();
+  if (!hostHeader) return false;
+
+  try {
+    const originHost = new URL(origin).host.toLowerCase();
+    return originHost === hostHeader.toLowerCase();
+  } catch {
+    return false;
+  }
 }
 
 export function buildAdminSessionCookieHeader(

@@ -58,13 +58,19 @@ function generateInquiryId(): string {
 }
 
 function isPrivateOrLocalHostname(rawHost: string): boolean {
-  const host = rawHost.replace(/^\[|\]$/g, "").toLowerCase();
+  let host = rawHost.replace(/^\[|\]$/g, "").toLowerCase();
+  if (host.startsWith("::ffff:")) {
+    host = host.slice(7);
+  }
   if (
     host === "localhost" ||
     host === "::1" ||
     host === "::" ||
     host.endsWith(".local") ||
-    host.endsWith(".internal")
+    host.endsWith(".internal") ||
+    host.startsWith("fc") ||
+    host.startsWith("fd") ||
+    host.startsWith("fe80:")
   ) {
     return true;
   }
@@ -73,6 +79,13 @@ function isPrivateOrLocalHostname(rawHost: string): boolean {
   }
   if (/^192\.168\./.test(host)) {
     return true;
+  }
+  const match100 = /^100\.(\d{1,3})\./.exec(host);
+  if (match100) {
+    const secondOctet = Number(match100[1]);
+    if (secondOctet >= 64 && secondOctet <= 127) {
+      return true;
+    }
   }
   const match172 = /^172\.(\d{1,3})\./.exec(host);
   if (match172) {
@@ -370,6 +383,7 @@ export async function deliverLeadInquiry(
     try {
       const response = await fetchFn(webhookUrl, {
         method: "POST",
+        redirect: "manual",
         headers: {
           "Content-Type": "application/json",
         },

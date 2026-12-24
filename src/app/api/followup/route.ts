@@ -126,8 +126,8 @@ export async function POST(request: Request): Promise<Response> {
       : "Requested quick follow-up & sample deck from website popup.",
   });
 
-  // Notify external channel if Resend/Webhook env vars are active (non-blocking fail-safe)
-  void deliverLeadInquiry({
+  // Notify external channel if Resend/Webhook env vars are active (awaited so delivery isn't dropped).
+  await deliverLeadInquiry({
     inquiry: {
       name: parsed.data.name,
       phone: parsed.data.phone,
