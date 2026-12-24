@@ -293,6 +293,7 @@ function ServiceMorphEmblem({
           ry="4"
           stroke="#4285F4"
           strokeWidth="1.4"
+          style={{ transformOrigin: "34px 41px" }}
           animate={active ? { scale: 1.2, opacity: 0.85 } : { scale: 0.9, opacity: 0.35 }}
           transition={spring}
         />
@@ -408,7 +409,7 @@ function MagicalServiceCard({
     : { duration: 0.18, ease: [0.22, 1, 0.36, 1] as const };
 
   const handlePointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    if (reducedMotion) return;
+    if (reducedMotion || e.pointerType !== "mouse") return;
     const rect = e.currentTarget.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
@@ -561,7 +562,7 @@ function MagicalServiceCard({
                   onExploreSamples(family.id);
                 }}
                 aria-label={`View work samples for ${friendlyTitle}`}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-white/65 bg-white/50 backdrop-blur-md px-3 py-1 text-xs font-semibold text-graphite shadow-2xs transition-colors hover:bg-graphite hover:text-pearl cursor-pointer"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/65 bg-white/50 backdrop-blur-md px-3.5 py-1.5 text-xs font-semibold text-graphite shadow-2xs transition-colors hover:bg-graphite hover:text-pearl cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
               >
                 <Eye className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
                 <span>Samples</span>

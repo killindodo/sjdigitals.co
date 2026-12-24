@@ -224,6 +224,7 @@ export function ScrollShowcase() {
       <section
         id="services-showroom"
         ref={containerRef}
+        aria-labelledby="services-showroom-heading"
         className="relative z-20 scroll-mt-20 py-14 md:py-20 pointer-events-auto"
       >
         <span
@@ -236,7 +237,10 @@ export function ScrollShowcase() {
             <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-slate-text mb-2">
               Interactive Service Showroom // 05 Disciplines
             </p>
-            <h2 className="font-sans text-2xl sm:text-3xl font-semibold tracking-tight text-graphite">
+            <h2
+              id="services-showroom-heading"
+              className="font-sans text-2xl sm:text-3xl font-semibold tracking-tight text-graphite"
+            >
               Explore Our 5 Digital &amp; Hardware Services
             </h2>
           </div>
@@ -258,6 +262,7 @@ export function ScrollShowcase() {
     <section
       id="services-showroom"
       ref={containerRef}
+      aria-label="Interactive Service Showroom"
       className="relative z-20 scroll-mt-16 pointer-events-none"
     >
       <span

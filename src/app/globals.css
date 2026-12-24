@@ -52,8 +52,16 @@ body {
   background-color: var(--bg-pearl);
   color: var(--ink-graphite);
   font-family: var(--font-sans);
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--ink-graphite);
+    outline-offset: 2px;
+  }
 }
 
 .bg-apple-discover {
@@ -121,6 +129,11 @@ body {
   .animate-aurora-a,
   .animate-aurora-b {
     animation: none;
+  }
+  .prismatic-border-hover,
+  .prismatic-border-hover::before,
+  .soft-pill-btn {
+    transition: none;
   }
   .prismatic-border-hover:hover::before,
   .prismatic-border-hover:focus-visible::before {

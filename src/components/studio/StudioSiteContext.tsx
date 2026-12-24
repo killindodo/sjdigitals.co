@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -58,24 +59,87 @@ const StudioSiteContext = createContext<StudioSiteState>({
   totalViews: null,
 });
 
+function mergePublicSiteConfig(raw: unknown): PublicSiteConfig {
+  if (!raw || typeof raw !== "object") return FALLBACK_PUBLIC_CONFIG;
+  const candidate = raw as Partial<PublicSiteConfig>;
+  return {
+    promoBanner: {
+      ...FALLBACK_PUBLIC_CONFIG.promoBanner,
+      ...(candidate.promoBanner && typeof candidate.promoBanner === "object"
+        ? candidate.promoBanner
+        : {}),
+    },
+    followupPopup: {
+      ...FALLBACK_PUBLIC_CONFIG.followupPopup,
+      ...(candidate.followupPopup && typeof candidate.followupPopup === "object"
+        ? candidate.followupPopup
+        : {}),
+    },
+    starterBundles: {
+      ...FALLBACK_PUBLIC_CONFIG.starterBundles,
+      ...(candidate.starterBundles && typeof candidate.starterBundles === "object"
+        ? candidate.starterBundles
+        : {}),
+    },
+    hiddenPortfolioIds: Array.isArray(candidate.hiddenPortfolioIds)
+      ? candidate.hiddenPortfolioIds.filter((id): id is string => typeof id === "string")
+      : FALLBACK_PUBLIC_CONFIG.hiddenPortfolioIds,
+  };
+}
+
 export function StudioSiteProvider({ children }: { readonly children: ReactNode }) {
   const [config, setConfig] = useState<PublicSiteConfig>(FALLBACK_PUBLIC_CONFIG);
   const [totalViews, setTotalViews] = useState<number | null>(null);
+  const viewPostStartedRef = useRef(false);
 
   useEffect(() => {
+    const controller = new AbortController();
     let cancelled = false;
 
     const loadSiteData = async () => {
       try {
-        const alreadyCounted = window.sessionStorage.getItem("sj_view_counted") === "1";
+        let alreadyCounted = false;
+        try {
+          alreadyCounted = window.sessionStorage.getItem("sj_view_counted") === "1";
+        } catch {
+          alreadyCounted = false;
+        }
+        const shouldPostView = !alreadyCounted && !viewPostStartedRef.current;
+        if (shouldPostView) {
+          viewPostStartedRef.current = true;
+        }
+
         const viewsPromise = fetch("/api/views", {
-          method: alreadyCounted ? "GET" : "POST",
+          method: shouldPostView ? "POST" : "GET",
           cache: "no-store",
-        }).then((r) => (r.ok ? r.json() : null));
+          signal: controller.signal,
+        })
+          .then(async (r) => {
+            if (!r.ok) {
+              if (shouldPostView) viewPostStartedRef.current = false;
+              return null;
+            }
+            const data = await r.json();
+            if (shouldPostView && typeof data?.totalViews === "number") {
+              try {
+                window.sessionStorage.setItem("sj_view_counted", "1");
+              } catch {
+                // Storage unavailable
+              }
+            }
+            return data;
+          })
+          .catch(() => {
+            if (shouldPostView) viewPostStartedRef.current = false;
+            return null;
+          });
 
         const configPromise = fetch("/api/site-config", {
           cache: "no-store",
-        }).then((r) => (r.ok ? r.json() : null));
+          signal: controller.signal,
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null);
 
         const [viewsData, configData] = await Promise.all([
           viewsPromise,
@@ -86,13 +150,12 @@ export function StudioSiteProvider({ children }: { readonly children: ReactNode 
 
         if (typeof viewsData?.totalViews === "number") {
           setTotalViews(viewsData.totalViews);
-          window.sessionStorage.setItem("sj_view_counted", "1");
         } else if (typeof configData?.totalViews === "number") {
           setTotalViews(configData.totalViews);
         }
 
         if (configData?.config) {
-          setConfig(configData.config as PublicSiteConfig);
+          setConfig(mergePublicSiteConfig(configData.config));
         }
       } catch {
         // Non-blocking fallback cleanly preserves static defaults
@@ -102,6 +165,7 @@ export function StudioSiteProvider({ children }: { readonly children: ReactNode 
     void loadSiteData();
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, []);
 

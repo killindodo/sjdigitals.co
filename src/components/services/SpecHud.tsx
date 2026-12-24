@@ -60,29 +60,26 @@ export function SpecHud({
   const activeChapter = chapters[safeIndex] ?? chapters[0];
   const total = chapters.length;
 
-  const [dirState, setDirState] = useState<{ prevIndex: number; dir: number }>({
-    prevIndex: safeIndex,
-    dir: 1,
-  });
-
-  if (dirState.prevIndex !== safeIndex) {
-    const forward = (safeIndex - dirState.prevIndex + total) % total;
-    const backward = (dirState.prevIndex - safeIndex + total) % total;
-    const nextDir = forward <= backward ? 1 : -1;
-    setDirState({ prevIndex: safeIndex, dir: nextDir });
-  }
+  const [dir, setDir] = useState(1);
 
   const plateRef = useRef<HTMLElement | null>(null);
 
+  const selectWithDirection = (targetIndex: number) => {
+    const forward = (targetIndex - safeIndex + total) % total;
+    const backward = (safeIndex - targetIndex + total) % total;
+    setDir(forward <= backward ? 1 : -1);
+    onSelectChapter(targetIndex);
+  };
+
   const handlePrev = () => {
     const prevIndex = (safeIndex - 1 + total) % total;
-    setDirState({ prevIndex: safeIndex, dir: -1 });
+    setDir(-1);
     onSelectChapter(prevIndex);
   };
 
   const handleNext = () => {
     const nextIndex = (safeIndex + 1) % total;
-    setDirState({ prevIndex: safeIndex, dir: 1 });
+    setDir(1);
     onSelectChapter(nextIndex);
   };
 
@@ -97,7 +94,7 @@ export function SpecHud({
   };
 
   const handlePointerMove = (event: PointerEvent<HTMLElement>) => {
-    if (reducedMotion || !plateRef.current) return;
+    if (reducedMotion || event.pointerType !== "mouse" || !plateRef.current) return;
     const rect = plateRef.current.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     const px = ((event.clientX - rect.left) / rect.width) * 100;
@@ -169,10 +166,10 @@ export function SpecHud({
         />
 
         <div className="relative z-10 overflow-hidden" style={{ perspective: "950px" }}>
-          <AnimatePresence mode="wait" initial={false} custom={dirState.dir}>
+          <AnimatePresence mode="wait" initial={false} custom={dir}>
             <motion.div
               key={activeChapter.key}
-              custom={dirState.dir}
+              custom={dir}
               variants={reducedMotion ? undefined : SPATIAL_VARIANTS}
               initial={reducedMotion ? false : "enter"}
               animate="center"
@@ -262,10 +259,10 @@ export function SpecHud({
         </div>
 
         {/* Unified Showroom Controls (< 5 Dots >) + Soft Gradient-Outline Pill CTAs */}
-        <div className="relative z-10 mt-3 sm:mt-4 flex items-center justify-between gap-2 border-t border-white/50 pt-2.5 sm:pt-3.5">
+        <div className="relative z-10 mt-3 sm:mt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 border-t border-white/50 pt-2.5 sm:pt-3.5">
           {/* Circular Previous / Next Arrows + 5 Clickable Dots */}
           <div
-            className="flex items-center gap-0.5 sm:gap-1.5 shrink-0"
+            className="flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 shrink-0"
             role="group"
             aria-label="Showroom turntable controls"
           >
@@ -273,30 +270,28 @@ export function SpecHud({
               type="button"
               onClick={handlePrev}
               aria-label="Previous service"
-              className="soft-pill-btn prismatic-border-hover inline-flex min-h-[44px] min-w-[40px] sm:min-w-[44px] items-center justify-center border border-white/65 bg-white/50 backdrop-blur-md text-graphite shadow-2xs hover:bg-graphite hover:text-pearl cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+              className="soft-pill-btn prismatic-border-hover inline-flex min-h-[44px] min-w-[44px] items-center justify-center border border-white/65 bg-white/50 backdrop-blur-md text-graphite shadow-2xs hover:bg-graphite hover:text-pearl cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </button>
 
-            <div className="flex items-center gap-0.5 sm:gap-1" role="tablist" aria-label="Showroom pedestals">
+            <div className="flex items-center gap-0.5 sm:gap-1" role="group" aria-label="Showroom pedestals">
               {chapters.map((chapter) => {
                 const isActive = chapter.index === safeIndex;
                 return (
                   <button
                     key={chapter.key}
                     type="button"
-                    role="tab"
-                    aria-selected={isActive}
                     aria-current={isActive ? "step" : undefined}
                     aria-label={`Jump to service ${chapter.index + 1} of ${total}: ${chapter.title}`}
-                    onClick={() => onSelectChapter(chapter.index)}
-                    className="inline-flex min-h-[44px] min-w-[20px] sm:min-w-[34px] items-center justify-center rounded-full px-0.5 sm:px-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-graphite"
+                    onClick={() => selectWithDirection(chapter.index)}
+                    className="inline-flex min-h-[44px] min-w-[34px] items-center justify-center rounded-full px-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-graphite"
                   >
                     <span
                       className={`block h-1.5 sm:h-2 rounded-full transition-all duration-300 ${
                         isActive
-                          ? "w-4 sm:w-7 bg-solar shadow-2xs"
-                          : "w-1.5 sm:w-2 bg-graphite/25 hover:bg-graphite/50"
+                          ? "w-5 sm:w-7 bg-solar shadow-2xs"
+                          : "w-2 bg-graphite/25 hover:bg-graphite/50"
                       }`}
                     />
                   </button>
@@ -308,20 +303,20 @@ export function SpecHud({
               type="button"
               onClick={handleNext}
               aria-label="Next service"
-              className="soft-pill-btn prismatic-border-hover inline-flex min-h-[44px] min-w-[40px] sm:min-w-[44px] items-center justify-center border border-white/65 bg-white/50 backdrop-blur-md text-graphite shadow-2xs hover:bg-graphite hover:text-pearl cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+              className="soft-pill-btn prismatic-border-hover inline-flex min-h-[44px] min-w-[44px] items-center justify-center border border-white/65 bg-white/50 backdrop-blur-md text-graphite shadow-2xs hover:bg-graphite hover:text-pearl cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
             >
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
 
           {/* Direct Explore Samples + Configurator Pre-Selection Soft Pill CTAs */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
             <button
               type="button"
               onClick={() => onExploreService(activeChapter.familyId)}
               data-cursor-label="SAMPLES"
               aria-label={`Explore samples and details for ${activeChapter.title}`}
-              className="soft-pill-btn prismatic-border-hover inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 border border-white/65 bg-white/55 backdrop-blur-md px-3.5 sm:px-4 py-2 font-sans text-xs sm:text-sm font-semibold text-graphite shadow-2xs hover:bg-white/80 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+              className="soft-pill-btn prismatic-border-hover flex-1 sm:flex-initial inline-flex min-h-[48px] sm:min-h-[44px] shrink-0 items-center justify-center gap-1.5 border border-white/65 bg-white/55 backdrop-blur-md px-3.5 sm:px-4 py-2 font-sans text-xs sm:text-sm font-semibold text-graphite shadow-2xs hover:bg-white/80 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
             >
               <Eye className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-solar" aria-hidden="true" />
               <span className="sm:hidden">Samples</span>
@@ -333,7 +328,7 @@ export function SpecHud({
               onClick={() => onAddToEstimate(activeChapter.familyId)}
               data-cursor-label="SELECT"
               aria-label={`Add to My Estimate: ${activeChapter.title}`}
-              className="soft-pill-btn prismatic-border-hover inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 sm:gap-2 bg-graphite px-3.5 sm:px-5 py-2 sm:py-2.5 font-sans text-xs sm:text-sm font-semibold text-pearl shadow-xs hover:bg-graphite/95 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+              className="soft-pill-btn prismatic-border-hover flex-1 sm:flex-initial inline-flex min-h-[48px] sm:min-h-[44px] shrink-0 items-center justify-center gap-1.5 sm:gap-2 bg-graphite px-3.5 sm:px-5 py-2 sm:py-2.5 font-sans text-xs sm:text-sm font-semibold text-pearl shadow-xs hover:bg-graphite/95 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
             >
               <span className="sm:hidden">Select</span>
               <span className="hidden sm:inline">Add to My Estimate</span>

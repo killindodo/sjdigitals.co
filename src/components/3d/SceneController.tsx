@@ -12,7 +12,7 @@ import {
 } from "./ShowroomTurntable";
 
 export function SceneController() {
-  const { scrollStateRef, pointerRef, isGpuPaused } = useStudioRuntime();
+  const { scrollStateRef, pointerRef } = useStudioRuntime();
 
   const heroGroupRef = useRef<THREE.Group>(null);
   const heroShadowRef = useRef<THREE.Group>(null);
@@ -62,6 +62,12 @@ export function SceneController() {
       stageEuler: new THREE.Euler(),
       turntableEuler: new THREE.Euler(),
       tmpQuat: new THREE.Quaternion(),
+      slotPose: {
+        position: new THREE.Vector3(),
+        euler: new THREE.Euler(),
+        scale: 1,
+        focus: 0,
+      },
     }),
     [],
   );
@@ -141,7 +147,6 @@ export function SceneController() {
     const stageEnterLiftY = (1 - anim.showcaseWeight) * -0.45;
     const stageSettledY = isMobile ? 1.04 : 0.62;
     const stageY = stageSettledY + stageEnterLiftY;
-    const stageScale = Math.max(0.001, stageScaleBase * Math.max(0.65, anim.showcaseWeight));
 
     // Compute exact live world transform of Showroom Pedestal #2 (NFC Smart Cards)
     const activeTurntableRotY = turntableRotYOutRef.current;
@@ -152,6 +157,7 @@ export function SceneController() {
       t,
       anim.pointerX,
       anim.pointerY,
+      scratch.slotPose,
     );
 
     scratch.stageEuler.set(stageRotX, 0, 0);
@@ -250,7 +256,6 @@ export function SceneController() {
         stageGroup.visible = true;
       }
     }
-    void stageScale;
   });
 
   return (
@@ -268,7 +273,7 @@ export function SceneController() {
           scale={11}
           blur={2.4}
           far={4.5}
-          frames={isGpuPaused ? 0 : 1}
+          frames={1}
           resolution={128}
           color="#111318"
         />

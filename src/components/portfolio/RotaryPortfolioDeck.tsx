@@ -152,6 +152,7 @@ export function RotaryPortfolioDeck({
       return;
     }
     const timer = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
       setRawIndex((prev) => wrapIndex(prev + 1, count));
     }, 5200);
     return () => window.clearInterval(timer);
@@ -170,7 +171,7 @@ export function RotaryPortfolioDeck({
   };
 
   const handleArenaPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    if (reducedMotion || !arenaRef.current) return;
+    if (reducedMotion || event.pointerType !== "mouse" || !arenaRef.current) return;
     const rect = arenaRef.current.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     const px = ((event.clientX - rect.left) / rect.width) * 100;
@@ -241,8 +242,12 @@ export function RotaryPortfolioDeck({
         setIsHoveringStage(false);
         handleArenaPointerLeave();
       }}
-      onFocus={() => setIsHoveringStage(true)}
-      onBlur={() => setIsHoveringStage(false)}
+      onFocusCapture={() => setIsHoveringStage(true)}
+      onBlurCapture={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setIsHoveringStage(false);
+        }
+      }}
       onKeyDown={handleKeyDown}
       tabIndex={0}
       aria-roledescription="carousel"
@@ -368,6 +373,9 @@ export function RotaryPortfolioDeck({
         onPointerLeave={handleArenaPointerLeave}
         onPointerDown={handlePointerDownSwipe}
         onPointerUp={handlePointerUpSwipe}
+        onPointerCancel={() => {
+          swipeStartXRef.current = null;
+        }}
       >
         {/* Showroom Orbital Turntable Arc & Horizon Ring */}
         <div
@@ -384,9 +392,9 @@ export function RotaryPortfolioDeck({
           style={{ borderColor: ringAccent }}
         />
 
-        {/* Fixed-height synchronized orbital stage prevents jitter and keeps spotlight borders crisp */}
+        {/* Responsive orbital stage prevents vertical clipping & flex collision on mobile */}
         <div
-          className="relative h-[635px] sm:h-[660px] w-full flex items-center justify-center"
+          className="relative grid place-items-center min-h-[640px] md:flex md:h-[660px] w-full md:items-center md:justify-center"
           style={{ transformStyle: "preserve-3d" }}
         >
           <AnimatePresence initial={false}>
@@ -421,7 +429,6 @@ export function RotaryPortfolioDeck({
                     y: yOffsetPx,
                     scale: targetScale,
                     rotateY: reducedMotion ? 0 : targetRotateY,
-                    zIndex: targetZ,
                   }}
                   exit={
                     reducedMotion
@@ -444,12 +451,8 @@ export function RotaryPortfolioDeck({
                   style={{
                     zIndex: targetZ,
                     transformStyle: "preserve-3d",
-                    transform:
-                      isCenter && !reducedMotion
-                        ? "perspective(1100px) rotateX(var(--rotary-rx, 0deg)) rotateY(var(--rotary-ry, 0deg))"
-                        : undefined,
                   }}
-                  className={`absolute top-1/2 -translate-y-1/2 w-[calc(100%-0.5rem)] max-w-[530px] sm:max-w-[545px] will-change-transform ${
+                  className={`max-md:col-start-1 max-md:row-start-1 md:absolute md:top-1/2 md:-translate-y-1/2 w-[calc(100%-0.5rem)] max-w-[530px] sm:max-w-[545px] ${
                     isCenter
                       ? "pointer-events-auto"
                       : isOuter
@@ -469,7 +472,15 @@ export function RotaryPortfolioDeck({
                   ) : null}
 
                   <div
-                    className={`relative rounded-2xl overflow-hidden transition-shadow duration-300 ${
+                    style={
+                      isCenter && !reducedMotion
+                        ? {
+                            transform:
+                              "perspective(1100px) rotateX(var(--rotary-rx, 0deg)) rotateY(var(--rotary-ry, 0deg))",
+                          }
+                        : undefined
+                    }
+                    className={`relative rounded-2xl overflow-hidden transition-[box-shadow,transform] duration-200 ease-out ${
                       isCenter
                         ? "bg-pearl ring-1 ring-white/95 shadow-[0_28px_68px_rgba(17,19,24,0.22)]"
                         : "bg-pearl/95 ring-1 ring-graphite/10 shadow-[0_18px_40px_rgba(17,19,24,0.12)]"

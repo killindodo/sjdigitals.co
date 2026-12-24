@@ -75,7 +75,7 @@ export function StarterBundlesBar({ onApplyPreset }: StarterBundlesBarProps) {
           <button
             type="button"
             onClick={handleOfferCta}
-            className="soft-pill-btn inline-flex shrink-0 min-h-[38px] items-center gap-1.5 bg-graphite px-4 py-1.5 text-xs font-semibold text-pearl cursor-pointer"
+            className="soft-pill-btn inline-flex shrink-0 min-h-[44px] items-center justify-center gap-1.5 bg-graphite px-4 py-2 text-xs font-semibold text-pearl cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
           >
             <span>{config.promoBanner.ctaLabel}</span>
             <ArrowRight className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
@@ -100,10 +100,10 @@ export function StarterBundlesBar({ onApplyPreset }: StarterBundlesBarProps) {
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-1">
-                    <span className="font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] text-amber-800 bg-amber-500/15 px-2 py-0.5 rounded-full">
+                    <span className="font-mono text-[10.5px] font-bold uppercase tracking-[0.12em] text-amber-800 bg-amber-500/15 px-2 py-0.5 rounded-full">
                       {bundle.badge}
                     </span>
-                    <span className="font-mono text-[10px] font-semibold text-graphite">
+                    <span className="font-mono tabular-nums text-[10.5px] font-semibold text-graphite">
                       {bundle.priceNote}
                     </span>
                   </div>

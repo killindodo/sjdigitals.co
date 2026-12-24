@@ -154,10 +154,18 @@ function PortfolioVideoCard({
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   const [isIntersecting, setIsIntersecting] = useState(false);
+  const [docHidden, setDocHidden] = useState(false);
   const [playIntent, setPlayIntent] = useState<"auto" | "playing" | "paused">("auto");
   const [isPlaying, setIsPlaying] = useState(false);
 
   const station = PRODUCT_FAMILY_BY_ID[item.familyId];
+
+  useEffect(() => {
+    const handleVisibility = () => setDocHidden(document.hidden);
+    handleVisibility();
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => document.removeEventListener("visibilitychange", handleVisibility);
+  }, []);
 
   useEffect(() => {
     const target = frameRef.current;
@@ -195,6 +203,7 @@ function PortfolioVideoCard({
 
     const shouldPlay =
       isIntersecting &&
+      !docHidden &&
       (playIntent === "playing" || (playIntent === "auto" && !reducedMotion));
 
     if (shouldPlay) {
@@ -208,7 +217,7 @@ function PortfolioVideoCard({
     } else {
       videoEl.pause();
     }
-  }, [isIntersecting, playIntent, reducedMotion]);
+  }, [docHidden, isIntersecting, playIntent, reducedMotion]);
 
   const handleTogglePlay = () => {
     const videoEl = videoRef.current;
@@ -356,16 +365,36 @@ function PortfolioVideoCard({
 function WebScreenshotBrowserFrame({
   item,
   imageSrc,
+  flatChrome = false,
 }: {
   readonly item: PortfolioShowcaseItem;
   readonly imageSrc: string;
+  readonly flatChrome?: boolean;
 }) {
   const displayHost = formatHostname(item.liveUrl);
 
   return (
-    <div className="relative overflow-hidden border-b border-white/40 bg-white/20 backdrop-blur-xl px-3.5 pt-3.5">
-      <div className="overflow-hidden rounded-t-xl border border-b-0 border-white/55 bg-white/45 backdrop-blur-lg shadow-xs transition-transform duration-300 ease-out group-hover:-translate-y-0.5">
-        <div className="flex items-center justify-between gap-2 border-b border-white/40 bg-white/40 px-3 py-2">
+    <div
+      className={`relative overflow-hidden border-b px-3.5 pt-3.5 ${
+        flatChrome
+          ? "border-graphite/[0.08] bg-[#F4F3EE]"
+          : "border-white/40 bg-white/20 backdrop-blur-xl"
+      }`}
+    >
+      <div
+        className={`overflow-hidden rounded-t-xl border border-b-0 shadow-xs transition-transform duration-300 ease-out group-hover:-translate-y-0.5 ${
+          flatChrome
+            ? "border-graphite/12 bg-white/95"
+            : "border-white/55 bg-white/45 backdrop-blur-lg"
+        }`}
+      >
+        <div
+          className={`flex items-center justify-between gap-2 border-b px-3 py-2 ${
+            flatChrome
+              ? "border-graphite/[0.08] bg-white/95"
+              : "border-white/40 bg-white/40"
+          }`}
+        >
           <div className="flex items-center gap-1.5 shrink-0" aria-hidden="true">
             <span className="h-2 w-2 rounded-full bg-graphite/25" />
             <span className="h-2 w-2 rounded-full bg-graphite/20" />
@@ -391,7 +420,6 @@ function WebScreenshotBrowserFrame({
             alt={`${item.title} live website preview on ${displayHost}`}
             width={1280}
             height={800}
-            loading="eager"
             sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
             className="h-full w-full object-cover object-top transition-[transform,object-position] duration-[1800ms] ease-out group-hover:scale-[1.03] group-hover:object-[50%_28%]"
           />
@@ -400,7 +428,11 @@ function WebScreenshotBrowserFrame({
             className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-graphite/10 via-transparent to-white/25 opacity-75 transition-opacity duration-500 group-hover:opacity-100"
           />
           {item.liveUrl ? (
-            <span className="pointer-events-none absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-full border border-white/25 bg-[#10131C]/70 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-pearl opacity-0 backdrop-blur-xl transition-all duration-300 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0">
+            <span
+              className={`pointer-events-none absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-full border border-white/25 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-pearl opacity-0 transition-all duration-300 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 ${
+                flatChrome ? "bg-[#10131C]/90" : "bg-[#10131C]/70 backdrop-blur-xl"
+              }`}
+            >
               <span>Live Site</span>
               <ArrowUpRight className="h-3 w-3 text-solar" aria-hidden="true" />
             </span>
@@ -485,7 +517,6 @@ function ShowcaseImagePreview({
         alt={`${item.title} — ${item.category} by Suryajyoti Digitals`}
         width={1600}
         height={900}
-        loading="eager"
         sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
         className="h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.03]"
       />
@@ -723,7 +754,11 @@ function FeaturedPortfolioCard({
             </span>
           </div>
         ) : item.mediaType === "web" && item.imageSrc ? (
-          <WebScreenshotBrowserFrame item={item} imageSrc={item.imageSrc} />
+          <WebScreenshotBrowserFrame
+            item={item}
+            imageSrc={item.imageSrc}
+            flatChrome={inRotaryStage}
+          />
         ) : item.mediaType === "web" ? (
           <WebDeploymentSchematic item={item} />
         ) : item.imageSrc ? (
@@ -760,7 +795,9 @@ function FeaturedPortfolioCard({
               {item.highlights.map((highlight) => (
                 <li
                   key={highlight}
-                  className="inline-flex items-center gap-1 rounded-lg border border-graphite/12 bg-white/65 backdrop-blur-md px-2.5 py-1 font-mono text-[11px] text-graphite"
+                  className={`inline-flex items-center gap-1 rounded-lg border border-graphite/12 px-2.5 py-1 font-mono text-[11px] text-graphite ${
+                    inRotaryStage ? "bg-white/95" : "bg-white/65 backdrop-blur-md"
+                  }`}
                 >
                   <Check className="h-3 w-3 text-solar shrink-0" aria-hidden="true" />
                   <span>{highlight}</span>
@@ -772,7 +809,11 @@ function FeaturedPortfolioCard({
       </div>
 
       {!isCompactFlank ? (
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-graphite/10 bg-white/35 backdrop-blur-md px-5 py-4 sm:px-6">
+        <div
+          className={`flex flex-wrap items-center justify-between gap-2.5 border-t border-graphite/10 px-5 py-4 sm:px-6 ${
+            inRotaryStage ? "bg-white/95" : "bg-white/35 backdrop-blur-md"
+          }`}
+        >
         {item.mediaType === "web" && item.liveUrl ? (
           <>
             <a

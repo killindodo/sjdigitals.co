@@ -70,29 +70,34 @@ export function StudioCanvas() {
   const contextCleanupRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
+    if (reducedMotion || !webglSupported) {
+      return;
+    }
     preloadStudioTextures();
     return () => {
       contextCleanupRef.current?.();
       contextCleanupRef.current = null;
     };
-  }, []);
+  }, [reducedMotion, webglSupported]);
 
-  // Skip WebGL context creation entirely when user prefers reduced motion
-  if (reducedMotion || contextLost || !webglSupported) {
+  // Skip WebGL context creation entirely when user prefers reduced motion or WebGL is unavailable
+  if (reducedMotion || !webglSupported) {
     return null;
   }
+
+  const shouldPause = isGpuPaused || contextLost;
 
   return (
     <WebGLErrorBoundary fallback={null}>
       <div
         aria-hidden="true"
         className={`fixed inset-0 z-10 pointer-events-none transition-opacity duration-300 ${
-          isGpuPaused ? "opacity-0" : "opacity-100"
+          shouldPause ? "opacity-0" : "opacity-100"
         }`}
       >
         <Canvas
           dpr={[1, 1.5]}
-          frameloop={isGpuPaused ? "never" : "always"}
+          frameloop={shouldPause ? "never" : "always"}
           camera={{ position: [0, 0.15, 6.2], fov: 38, near: 0.1, far: 50 }}
           gl={{
             antialias: true,
@@ -108,9 +113,14 @@ export function StudioCanvas() {
               event.preventDefault();
               setContextLost(true);
             };
+            const handleRestored = () => {
+              setContextLost(false);
+            };
             dom.addEventListener("webglcontextlost", handleLost);
+            dom.addEventListener("webglcontextrestored", handleRestored);
             contextCleanupRef.current = () => {
               dom.removeEventListener("webglcontextlost", handleLost);
+              dom.removeEventListener("webglcontextrestored", handleRestored);
             };
           }}
         >

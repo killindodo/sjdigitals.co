@@ -74,7 +74,7 @@ function ServiceInfoBody({
       if (event.key !== "Tab" || !dialogRef.current) return;
       const focusables = Array.from(
         dialogRef.current.querySelectorAll<HTMLElement>(
-          'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          'a[href], button:not([disabled]), video[controls], [tabindex]:not([tabindex="-1"])',
         ),
       ).filter((el) => el.offsetParent !== null);
 
@@ -169,7 +169,7 @@ function ServiceInfoBody({
         {activeSample ? (
           <section aria-label="Curated work samples">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <div className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.16em] text-slate-200">
+              <div className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.16em] text-slate-200" aria-live="polite">
                 <Sparkles className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
                 <span>
                   Curated Work Samples ({sampleIndex + 1} of {samples.length})
@@ -181,7 +181,7 @@ function ServiceInfoBody({
                   type="button"
                   onClick={handlePrevSample}
                   aria-label="Previous work sample"
-                  className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full border border-white/20 bg-white/10 text-white backdrop-blur-md transition-colors hover:bg-white hover:text-graphite cursor-pointer"
+                  className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full border border-white/20 bg-white/10 text-white backdrop-blur-md transition-colors hover:bg-white hover:text-graphite cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 >
                   <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -189,7 +189,7 @@ function ServiceInfoBody({
                   type="button"
                   onClick={handleNextSample}
                   aria-label="Next work sample"
-                  className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full border border-white/20 bg-white/10 text-white backdrop-blur-md transition-colors hover:bg-white hover:text-graphite cursor-pointer"
+                  className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full border border-white/20 bg-white/10 text-white backdrop-blur-md transition-colors hover:bg-white hover:text-graphite cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 >
                   <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -220,7 +220,7 @@ function ServiceInfoBody({
                         muted
                         loop
                         playsInline
-                        autoPlay
+                        autoPlay={!reducedMotion}
                         className="h-full w-full object-cover"
                       />
                     ) : (
@@ -230,7 +230,7 @@ function ServiceInfoBody({
                         alt={activeSample.title}
                         className={`h-full w-full ${
                           activeSample.objectFit === "contain"
-                            ? "object-contain p-4 sm:p-6 pb-16 sm:pb-20"
+                            ? "object-contain p-4 sm:p-6 sm:pb-20"
                             : "object-cover object-top"
                         }`}
                       />
@@ -242,13 +242,13 @@ function ServiceInfoBody({
                   {activeSample.badge}
                 </span>
 
-                {/* Frosted Blurred Overlay Caption Bar directly over sample stage */}
-                <div className="absolute inset-x-0 bottom-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 border-t border-white/20 bg-[#10131C]/74 backdrop-blur-2xl px-4 py-3 sm:px-5">
+                {/* Desktop frosted overlay caption bar */}
+                <div className="hidden sm:flex absolute inset-x-0 bottom-0 items-center justify-between gap-2.5 border-t border-white/20 bg-[#10131C]/74 backdrop-blur-2xl px-5 py-3">
                   <div className="min-w-0">
-                    <h3 className="font-sans text-sm sm:text-base font-semibold text-white">
+                    <h3 className="font-sans text-base font-semibold text-white">
                       {activeSample.title}
                     </h3>
-                    <p className="text-xs sm:text-sm text-slate-200/95">
+                    <p className="text-sm text-slate-200/95">
                       {activeSample.subtitle}
                     </p>
                   </div>
@@ -258,13 +258,37 @@ function ServiceInfoBody({
                       href={activeSample.liveUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-4 py-1.5 text-xs font-semibold text-white backdrop-blur-md transition-colors hover:bg-white hover:text-graphite"
+                      className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-4 py-1.5 text-xs font-semibold text-white backdrop-blur-md transition-colors hover:bg-white hover:text-graphite focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                     >
                       <span>Visit Live Site</span>
                       <ArrowUpRight className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
                     </a>
                   ) : null}
                 </div>
+              </div>
+
+              {/* Mobile caption bar below media frame so sample stays unobstructed */}
+              <div className="flex sm:hidden flex-col gap-2.5 border-t border-white/20 bg-[#10131C]/85 px-4 py-3">
+                <div className="min-w-0">
+                  <h3 className="font-sans text-sm font-semibold text-white">
+                    {activeSample.title}
+                  </h3>
+                  <p className="text-xs text-slate-200/95">
+                    {activeSample.subtitle}
+                  </p>
+                </div>
+
+                {activeSample.liveUrl ? (
+                  <a
+                    href={activeSample.liveUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-white hover:text-graphite focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  >
+                    <span>Visit Live Site</span>
+                    <ArrowUpRight className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+                  </a>
+                ) : null}
               </div>
             </div>
 
@@ -303,7 +327,7 @@ function ServiceInfoBody({
                       <span className="block truncate font-sans text-[11px] font-semibold text-white">
                         {sample.title}
                       </span>
-                      <span className="block truncate font-mono text-[9.5px] uppercase tracking-[0.08em] text-amber-300/90">
+                      <span className="block truncate font-mono text-[10.5px] uppercase tracking-[0.06em] text-amber-300/90">
                         {sample.badge}
                       </span>
                     </div>
@@ -344,7 +368,7 @@ function ServiceInfoBody({
                     type="button"
                     onClick={() => setSelectedTierId(tier.id)}
                     aria-pressed={isSelected}
-                    className={`w-full rounded-xl border px-3.5 py-2.5 text-left transition-all cursor-pointer flex items-center justify-between gap-3 min-h-[44px] backdrop-blur-md ${
+                    className={`w-full rounded-xl border px-3.5 py-2.5 text-left transition-all cursor-pointer flex items-center justify-between gap-3 min-h-[44px] backdrop-blur-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
                       isSelected
                         ? "border-amber-300 bg-white text-graphite shadow-sm"
                         : "border-white/15 bg-white/[0.07] text-white hover:border-white/35 hover:bg-white/[0.14]"
@@ -382,7 +406,7 @@ function ServiceInfoBody({
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-xs sm:text-sm font-medium text-white transition-colors hover:bg-white/20 cursor-pointer"
+          className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-xs sm:text-sm font-medium text-white transition-colors hover:bg-white/20 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         >
           Back to Showroom
         </button>
@@ -390,7 +414,7 @@ function ServiceInfoBody({
         <button
           type="button"
           onClick={() => onAddToEstimate(family.id, activeTier?.id ?? "")}
-          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-white px-5 py-2.5 text-xs sm:text-sm font-semibold text-graphite shadow-sm transition-colors hover:bg-pearl prismatic-border-hover cursor-pointer"
+          className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-white px-5 py-2.5 text-xs sm:text-sm font-semibold text-graphite shadow-sm transition-colors hover:bg-pearl prismatic-border-hover cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
         >
           <span>
             Add {activeTier ? activeTier.label : family.title} to Estimate

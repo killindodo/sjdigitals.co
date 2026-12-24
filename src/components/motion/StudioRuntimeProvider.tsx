@@ -5,8 +5,10 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type MutableRefObject,
   type ReactNode,
 } from "react";
@@ -69,14 +71,37 @@ const DEFAULT_SCROLL_STATE: StudioScrollState = {
 
 const StudioRuntimeContext = createContext<StudioRuntimeContextValue | null>(null);
 
+function subscribeReducedMotion(callback: () => void): () => void {
+  if (typeof window === "undefined" || !window.matchMedia) {
+    return () => {};
+  }
+  const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+  mq.addEventListener("change", callback);
+  return () => mq.removeEventListener("change", callback);
+}
+
+function getReducedMotionSnapshot(): boolean {
+  if (typeof window === "undefined" || !window.matchMedia) return false;
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function getServerReducedMotionSnapshot(): boolean {
+  return false;
+}
+
 export function StudioRuntimeProvider({ children }: { children: ReactNode }) {
   const scrollStateRef = useRef<StudioScrollState>({ ...DEFAULT_SCROLL_STATE });
   const pointerRef = useRef<StudioPointerState>({ x: 0, y: 0, active: false });
   const lenisRef = useRef<Lenis | null>(null);
   const pauseReasonsRef = useRef<Set<string>>(new Set());
+  const scrollLockCountRef = useRef(0);
 
   const [isGpuPaused, setIsGpuPaused] = useState(false);
-  const [reducedMotion, setReducedMotion] = useState(false);
+  const reducedMotion = useSyncExternalStore(
+    subscribeReducedMotion,
+    getReducedMotionSnapshot,
+    getServerReducedMotionSnapshot,
+  );
   const [openedServiceInfo, setOpenedServiceInfo] = useState<ProductFamilyId | null>(
     null,
   );
@@ -103,15 +128,6 @@ export function StudioRuntimeProvider({ children }: { children: ReactNode }) {
     },
     [syncGpuPausedState],
   );
-
-  // Respect prefers-reduced-motion media query
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setReducedMotion(mq.matches);
-    update();
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
-  }, []);
 
   // Pause WebGL automatically when tab is hidden
   useEffect(() => {
@@ -244,36 +260,64 @@ export function StudioRuntimeProvider({ children }: { children: ReactNode }) {
   const setScrollLocked = useCallback((locked: boolean) => {
     const lenis = lenisRef.current;
     if (locked) {
-      lenis?.stop();
-      if (typeof document !== "undefined") {
-        document.documentElement.style.overflow = "hidden";
+      scrollLockCountRef.current += 1;
+      if (scrollLockCountRef.current === 1) {
+        lenis?.stop();
+        if (typeof document !== "undefined") {
+          document.documentElement.style.overflow = "hidden";
+        }
       }
       return;
     }
 
-    lenis?.start();
-    if (typeof document !== "undefined") {
-      document.documentElement.style.overflow = "";
+    scrollLockCountRef.current = Math.max(0, scrollLockCountRef.current - 1);
+    if (scrollLockCountRef.current === 0) {
+      lenis?.start();
+      if (typeof document !== "undefined") {
+        document.documentElement.style.overflow = "";
+      }
     }
   }, []);
 
+  useEffect(() => {
+    return () => {
+      if (typeof document !== "undefined") {
+        document.documentElement.style.overflow = "";
+      }
+    };
+  }, []);
+
+  const contextValue = useMemo<StudioRuntimeContextValue>(
+    () => ({
+      scrollStateRef,
+      pointerRef,
+      isGpuPaused,
+      reducedMotion,
+      openedServiceInfo,
+      setGpuPaused,
+      setScrollLocked,
+      scrollToTarget,
+      openServiceInfo,
+      closeServiceInfo,
+      requestServicePreselect,
+      subscribeServicePreselect,
+    }),
+    [
+      isGpuPaused,
+      reducedMotion,
+      openedServiceInfo,
+      setGpuPaused,
+      setScrollLocked,
+      scrollToTarget,
+      openServiceInfo,
+      closeServiceInfo,
+      requestServicePreselect,
+      subscribeServicePreselect,
+    ],
+  );
+
   return (
-    <StudioRuntimeContext.Provider
-      value={{
-        scrollStateRef,
-        pointerRef,
-        isGpuPaused,
-        reducedMotion,
-        openedServiceInfo,
-        setGpuPaused,
-        setScrollLocked,
-        scrollToTarget,
-        openServiceInfo,
-        closeServiceInfo,
-        requestServicePreselect,
-        subscribeServicePreselect,
-      }}
-    >
+    <StudioRuntimeContext.Provider value={contextValue}>
       {children}
     </StudioRuntimeContext.Provider>
   );

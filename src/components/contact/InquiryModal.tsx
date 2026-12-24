@@ -304,7 +304,7 @@ export function InquiryModal({
       if (!response.ok || !data?.ok) {
         setFormError(
           data?.error ??
-            "Unable to deliver your enquiry right now. Please connect with us directly on WhatsApp."
+            "Unable to deliver your inquiry right now. Please connect with us directly on WhatsApp."
         );
         return;
       }
@@ -322,7 +322,7 @@ export function InquiryModal({
       });
     } catch {
       setFormError(
-        "Network interruption prevented sending your enquiry. Please retry or send your scope directly on WhatsApp."
+        "Network interruption prevented sending your inquiry. Please retry or send your scope directly on WhatsApp."
       );
     } finally {
       setIsSubmitting(false);
@@ -375,14 +375,14 @@ export function InquiryModal({
               <div>
                 <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.16em] text-amber-800">
                   <ShieldCheck className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
-                  <span>Suryajyoti Digitals // Project Enquiry</span>
+                  <span>Suryajyoti Digitals // Project Inquiry</span>
                 </span>
                 <h2
                   id={titleId}
                   className="mt-1 font-sans text-2xl font-semibold tracking-tight text-graphite"
                 >
                   {confirmation
-                    ? "Enquiry Received & Scope Logged"
+                    ? "Inquiry Received & Scope Logged"
                     : "Confirm Scope & Request Studio Callback"}
                 </h2>
                 <p id={descriptionId} className="mt-1 text-sm text-slate-text">
@@ -396,7 +396,7 @@ export function InquiryModal({
                 ref={closeButtonRef}
                 type="button"
                 onClick={handleClose}
-                aria-label="Close enquiry modal"
+                aria-label="Close inquiry modal"
                 className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border border-graphite/12 bg-white text-graphite transition-colors hover:bg-graphite hover:text-pearl cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
@@ -569,7 +569,7 @@ export function InquiryModal({
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={() => handleWhatsAppFallback("inquiry_rate_limit_fallback")}
-                            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-graphite/15 bg-white px-3 py-2 text-xs font-semibold text-graphite hover:bg-pearl"
+                            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-graphite/15 bg-white px-3 py-2 text-xs font-semibold text-graphite hover:bg-pearl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
                           >
                             <MessageCircle className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
                             <span>Send Directly on WhatsApp Instead</span>
@@ -612,11 +612,20 @@ export function InquiryModal({
                       required
                       autoComplete="name"
                       value={name}
-                      onChange={(e) => setName(e.target.value)}
+                      onChange={(e) => {
+                        setName(e.target.value);
+                        if (fieldErrors.name) {
+                          setFieldErrors((prev) => {
+                            const next = { ...prev };
+                            delete next.name;
+                            return next;
+                          });
+                        }
+                      }}
                       placeholder="e.g. Aarav Sharma"
                       aria-invalid={Boolean(fieldErrors.name)}
                       aria-describedby={fieldErrors.name ? `${nameFieldId}-error` : undefined}
-                      className="mt-1.5 min-h-[44px] w-full rounded-xl border border-graphite/15 bg-white px-3.5 py-2.5 text-sm text-graphite placeholder:text-slate-text/60 focus:border-graphite focus:outline-none focus-visible:ring-2 focus-visible:ring-graphite/20"
+                      className="mt-1.5 min-h-[44px] w-full rounded-xl border border-graphite/15 bg-white px-3.5 py-2.5 text-sm text-graphite placeholder:text-slate-text/75 focus:border-graphite focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
                     />
                     {fieldErrors.name?.[0] ? (
                       <p
@@ -639,14 +648,24 @@ export function InquiryModal({
                       id={phoneFieldId}
                       name="phone"
                       type="tel"
+                      inputMode="tel"
                       required
                       autoComplete="tel"
                       value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
+                      onChange={(e) => {
+                        setPhone(e.target.value);
+                        if (fieldErrors.phone) {
+                          setFieldErrors((prev) => {
+                            const next = { ...prev };
+                            delete next.phone;
+                            return next;
+                          });
+                        }
+                      }}
                       placeholder="+91 98765 43210"
                       aria-invalid={Boolean(fieldErrors.phone)}
                       aria-describedby={fieldErrors.phone ? `${phoneFieldId}-error` : undefined}
-                      className="mt-1.5 min-h-[44px] w-full rounded-xl border border-graphite/15 bg-white px-3.5 py-2.5 font-mono text-sm text-graphite placeholder:text-slate-text/60 focus:border-graphite focus:outline-none focus-visible:ring-2 focus-visible:ring-graphite/20"
+                      className="mt-1.5 min-h-[44px] w-full rounded-xl border border-graphite/15 bg-white px-3.5 py-2.5 font-mono text-sm text-graphite placeholder:text-slate-text/75 focus:border-graphite focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
                     />
                     {fieldErrors.phone?.[0] ? (
                       <p
@@ -671,11 +690,20 @@ export function InquiryModal({
                       type="email"
                       autoComplete="email"
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      onChange={(e) => {
+                        setEmail(e.target.value);
+                        if (fieldErrors.email) {
+                          setFieldErrors((prev) => {
+                            const next = { ...prev };
+                            delete next.email;
+                            return next;
+                          });
+                        }
+                      }}
                       placeholder="you@company.com"
                       aria-invalid={Boolean(fieldErrors.email)}
                       aria-describedby={fieldErrors.email ? `${emailFieldId}-error` : undefined}
-                      className="mt-1.5 min-h-[44px] w-full rounded-xl border border-graphite/15 bg-white px-3.5 py-2.5 text-sm text-graphite placeholder:text-slate-text/60 focus:border-graphite focus:outline-none focus-visible:ring-2 focus-visible:ring-graphite/20"
+                      className="mt-1.5 min-h-[44px] w-full rounded-xl border border-graphite/15 bg-white px-3.5 py-2.5 text-sm text-graphite placeholder:text-slate-text/75 focus:border-graphite focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
                     />
                     {fieldErrors.email?.[0] ? (
                       <p
@@ -701,13 +729,22 @@ export function InquiryModal({
                       type="text"
                       autoComplete="organization"
                       value={businessName}
-                      onChange={(e) => setBusinessName(e.target.value)}
+                      onChange={(e) => {
+                        setBusinessName(e.target.value);
+                        if (fieldErrors.businessName) {
+                          setFieldErrors((prev) => {
+                            const next = { ...prev };
+                            delete next.businessName;
+                            return next;
+                          });
+                        }
+                      }}
                       placeholder="e.g. Gaya Heritage Cafe"
                       aria-invalid={Boolean(fieldErrors.businessName)}
                       aria-describedby={
                         fieldErrors.businessName ? `${businessFieldId}-error` : undefined
                       }
-                      className="mt-1.5 min-h-[44px] w-full rounded-xl border border-graphite/15 bg-white px-3.5 py-2.5 text-sm text-graphite placeholder:text-slate-text/60 focus:border-graphite focus:outline-none focus-visible:ring-2 focus-visible:ring-graphite/20"
+                      className="mt-1.5 min-h-[44px] w-full rounded-xl border border-graphite/15 bg-white px-3.5 py-2.5 text-sm text-graphite placeholder:text-slate-text/75 focus:border-graphite focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
                     />
                     {fieldErrors.businessName?.[0] ? (
                       <p
@@ -733,11 +770,20 @@ export function InquiryModal({
                     name="message"
                     rows={3}
                     value={message}
-                    onChange={(e) => setMessage(e.target.value)}
+                    onChange={(e) => {
+                      setMessage(e.target.value);
+                      if (fieldErrors.message) {
+                        setFieldErrors((prev) => {
+                          const next = { ...prev };
+                          delete next.message;
+                          return next;
+                        });
+                      }
+                    }}
                     placeholder="Share launch target date, city, number of NFC cards, or website requirements..."
                     aria-invalid={Boolean(fieldErrors.message)}
                     aria-describedby={fieldErrors.message ? `${messageFieldId}-error` : undefined}
-                    className="mt-1.5 w-full rounded-xl border border-graphite/15 bg-white px-3.5 py-2.5 text-sm text-graphite placeholder:text-slate-text/60 focus:border-graphite focus:outline-none focus-visible:ring-2 focus-visible:ring-graphite/20"
+                    className="mt-1.5 w-full rounded-xl border border-graphite/15 bg-white px-3.5 py-2.5 text-sm text-graphite placeholder:text-slate-text/75 focus:border-graphite focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
                   />
                   {fieldErrors.message?.[0] ? (
                     <p
@@ -775,17 +821,17 @@ export function InquiryModal({
                     <button
                       type="submit"
                       disabled={isSubmitting}
-                      className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-graphite px-5 py-2.5 text-sm font-medium text-pearl shadow-sm transition-colors hover:bg-graphite/90 disabled:opacity-60 prismatic-border-hover cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+                      className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-graphite px-5 py-2.5 text-sm font-medium text-pearl shadow-sm transition-colors hover:bg-graphite/90 disabled:opacity-60 prismatic-border-hover cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
                     >
                       {isSubmitting ? (
                         <>
                           <Loader2 className="h-4 w-4 animate-spin text-solar" aria-hidden="true" />
-                          <span>Sending Enquiry...</span>
+                          <span>Sending Inquiry...</span>
                         </>
                       ) : (
                         <>
                           <Send className="h-4 w-4 text-solar" aria-hidden="true" />
-                          <span>Submit Enquiry</span>
+                          <span>Submit Inquiry</span>
                         </>
                       )}
                     </button>

@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { BRAND_CONFIG } from "@/data/brand";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || BRAND_CONFIG.domain).replace(/\/+$/, "");
-const LAST_MODIFIED_ISO = "2026-12-02";
+const LAST_MODIFIED_ISO = "2026-12-24";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return [

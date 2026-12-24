@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import Image from "next/image";
 import { motion, useScroll, useMotionValueEvent } from "framer-motion";
 import { ArrowUpRight, Menu, Sparkles, X } from "lucide-react";
@@ -43,6 +43,10 @@ export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [activeNavId, setActiveNavId] = useState<string>("");
+  const mobileToggleRef = useRef<HTMLButtonElement | null>(null);
+  const firstMobileLinkRef = useRef<HTMLAnchorElement | null>(null);
+  const wasMobileOpenRef = useRef(false);
+  const skipFocusReturnRef = useRef(false);
 
   useMotionValueEvent(scrollY, "change", (latest) => {
     const scrolledNow = latest > 36;
@@ -50,14 +54,30 @@ export function Navbar() {
   });
 
   useEffect(() => {
-    if (!mobileOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setMobileOpen(false);
+    if (mobileOpen) {
+      wasMobileOpenRef.current = true;
+      skipFocusReturnRef.current = false;
+      const timer = window.setTimeout(() => {
+        firstMobileLinkRef.current?.focus();
+      }, 20);
+      const onKeyDown = (event: KeyboardEvent) => {
+        if (event.key === "Escape") {
+          setMobileOpen(false);
+        }
+      };
+      window.addEventListener("keydown", onKeyDown);
+      return () => {
+        window.clearTimeout(timer);
+        window.removeEventListener("keydown", onKeyDown);
+      };
+    }
+    if (wasMobileOpenRef.current) {
+      wasMobileOpenRef.current = false;
+      if (!skipFocusReturnRef.current) {
+        mobileToggleRef.current?.focus();
       }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+      skipFocusReturnRef.current = false;
+    }
   }, [mobileOpen]);
 
   // Highlight active section pill dynamically as visitor scrolls
@@ -99,12 +119,14 @@ export function Navbar() {
     item: NavLinkItem | { id: string; href: string },
   ) => {
     event.preventDefault();
+    skipFocusReturnRef.current = true;
     setMobileOpen(false);
     setActiveNavId(item.id);
     scrollToTarget(item.href);
   };
 
   const handleCtaClick = (ctaLocation: "navbar" | "navbar_mobile") => {
+    skipFocusReturnRef.current = true;
     setMobileOpen(false);
     trackStudioEvent("nav_cta_click", { cta_location: ctaLocation });
     scrollToTarget("#studio-map");
@@ -151,7 +173,7 @@ export function Navbar() {
                   Digitals
                 </span>
               </span>
-              <span className="mt-1 flex items-center gap-1.5 font-mono text-[8.5px] sm:text-[9.5px] font-medium uppercase tracking-[0.12em] sm:tracking-[0.16em] text-slate-text leading-none whitespace-nowrap truncate">
+              <span className="mt-1 flex items-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.1em] sm:tracking-[0.14em] text-slate-text leading-none whitespace-nowrap truncate">
                 <span
                   className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-solar"
                   aria-hidden="true"
@@ -176,7 +198,7 @@ export function Navbar() {
                   href={item.href}
                   aria-current={isActive ? "location" : undefined}
                   onClick={(e) => handleNavJump(e, item)}
-                  className={`relative rounded-full px-4 py-2 font-display text-[11.5px] font-medium tracking-[-0.01em] transition-colors prismatic-border-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite ${
+                  className={`relative inline-flex min-h-[40px] items-center rounded-full px-4 py-2 font-display text-[11.5px] font-medium tracking-[-0.01em] transition-colors prismatic-border-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite ${
                     isActive
                       ? "text-pearl"
                       : "text-graphite/80 hover:text-graphite"
@@ -214,6 +236,7 @@ export function Navbar() {
             </button>
 
             <button
+              ref={mobileToggleRef}
               type="button"
               onClick={() => setMobileOpen((prev) => !prev)}
               aria-expanded={mobileOpen}
@@ -237,15 +260,16 @@ export function Navbar() {
             className="md:hidden border-t border-white/50 bg-pearl/78 backdrop-blur-2xl rounded-b-[26px] px-4 py-4 shadow-lg"
           >
             <nav aria-label="Mobile studio navigation" className="flex flex-col gap-1.5">
-              {NAV_LINKS.map((item) => {
+              {NAV_LINKS.map((item, idx) => {
                 const isActive = activeNavId === item.id;
                 return (
                   <a
                     key={item.href}
+                    ref={idx === 0 ? firstMobileLinkRef : undefined}
                     href={item.href}
                     aria-current={isActive ? "location" : undefined}
                     onClick={(e) => handleNavJump(e, item)}
-                    className={`soft-pill-btn prismatic-border-hover flex items-center justify-between px-4 py-3 font-display text-xs font-medium ${
+                    className={`soft-pill-btn prismatic-border-hover flex min-h-[44px] items-center justify-between px-4 py-3 font-display text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite ${
                       isActive
                         ? "bg-graphite text-pearl"
                         : "text-graphite hover:bg-white/65"
@@ -259,7 +283,7 @@ export function Navbar() {
               <button
                 type="button"
                 onClick={() => handleCtaClick("navbar_mobile")}
-                className="mt-2 soft-pill-btn prismatic-border-hover inline-flex w-full min-h-[44px] items-center justify-center gap-2 bg-graphite px-5 py-3 font-display text-xs font-semibold text-pearl shadow-sm cursor-pointer"
+                className="mt-2 soft-pill-btn prismatic-border-hover inline-flex w-full min-h-[48px] items-center justify-center gap-2 bg-graphite px-5 py-3 font-display text-xs font-semibold text-pearl shadow-sm cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
               >
                 <Sparkles className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
                 <span>Start Your Project</span>

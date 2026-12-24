@@ -68,7 +68,7 @@ export const PORTFOLIO_ITEMS: readonly PortfolioItem[] = [
     mediaType: "image",
     summary:
       "Official scenic film-strip brand mark crafted with owner consent for film production house misefilms.in.",
-    highlights: ["Owner-consented mark", "Print & digital master", "Saved on killind0d0 GitHub"],
+    highlights: ["Owner-consented mark", "Print & digital master", "Saved on killindodo GitHub"],
     featured: true,
     liveUrl: "https://www.misefilms.in",
     imageSrc: "/media/logo-misefilms.webp",
@@ -81,7 +81,7 @@ export const PORTFOLIO_ITEMS: readonly PortfolioItem[] = [
     mediaType: "image",
     summary:
       "Official sacred lotus, diya, and trishul crest designed with owner consent for bilingual humanitarian portal.",
-    highlights: ["Owner-consented seal", "Transparent 4K emblem", "Saved on killind0d0 GitHub"],
+    highlights: ["Owner-consented seal", "Transparent 4K emblem", "Saved on killindodo GitHub"],
     featured: true,
     liveUrl: "https://shivshaktisevafoundation.in",
     imageSrc: "/media/logo-shivshakti.webp",

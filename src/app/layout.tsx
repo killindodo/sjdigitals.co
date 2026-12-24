@@ -43,6 +43,7 @@ const PROFESSIONAL_SERVICE_JSON_LD = {
   "@type": "ProfessionalService",
   "@id": `${SITE_URL}/#professional-service`,
   name: BRAND_CONFIG.brandName,
+  legalName: BRAND_CONFIG.legalEntity,
   url: SITE_URL,
   logo: `${SITE_URL}${BRAND_CONFIG.assets.logoFallback}`,
   image: [

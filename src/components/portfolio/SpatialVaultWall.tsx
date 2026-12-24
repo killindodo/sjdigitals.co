@@ -17,6 +17,7 @@ import { BRAND_CONFIG } from "@/data/brand";
 import type { PortfolioItem, PortfolioShowcaseItem } from "@/data/portfolio";
 import { PRODUCT_FAMILY_BY_ID } from "@/data/services";
 import { trackStudioEvent } from "@/lib/analytics";
+import { useStudioRuntime } from "@/components/motion/StudioRuntimeProvider";
 
 interface SpatialVaultWallProps {
   items: readonly PortfolioShowcaseItem[];
@@ -108,7 +109,7 @@ function VaultTile({
           : "perspective(1100px) rotateX(var(--vault-rx, 0deg)) rotateY(var(--vault-ry, 0deg))",
         transformStyle: "preserve-3d",
       }}
-      className={`group relative flex flex-col overflow-hidden rounded-3xl border border-white/70 bg-pearl/92 text-left shadow-[0_18px_46px_-18px_rgba(17,19,24,0.18)] ring-1 ring-graphite/8 transition-[transform,box-shadow] duration-200 ease-out hover:shadow-[0_28px_60px_-20px_rgba(17,19,24,0.28)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite will-change-transform ${
+      className={`group relative flex flex-col overflow-hidden rounded-3xl border border-white/70 bg-pearl/92 text-left shadow-[0_18px_46px_-18px_rgba(17,19,24,0.18)] ring-1 ring-graphite/8 transition-[transform,box-shadow] duration-200 ease-out hover:shadow-[0_28px_60px_-20px_rgba(17,19,24,0.28)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite ${
         isHeroTile ? "md:col-span-2 md:row-span-2" : "md:col-span-1"
       }`}
     >
@@ -204,18 +205,73 @@ export function SpatialVaultWall({
   reducedMotion,
   onScopeStation,
 }: SpatialVaultWallProps) {
+  const { setScrollLocked } = useStudioRuntime();
   const [selectedItem, setSelectedItem] = useState<PortfolioShowcaseItem | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const prevFocusRef = useRef<HTMLElement | null>(null);
+  const selectedIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    selectedIdRef.current = selectedItem?.id ?? null;
+  }, [selectedItem]);
+
+  const isModalOpen = Boolean(selectedItem);
+
+  // Lifecycle effect keyed strictly on open/close so ArrowLeft/ArrowRight never tear down lock or focus
+  useEffect(() => {
+    if (!isModalOpen) return;
+    prevFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setScrollLocked(true);
+    const focusTimer = window.setTimeout(() => {
+      closeBtnRef.current?.focus();
+    }, 20);
+    const onTrap = (event: KeyboardEvent) => {
+      if (event.key !== "Tab" || !dialogRef.current) return;
+      const focusables = Array.from(
+        dialogRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => el.offsetParent !== null);
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener("keydown", onTrap);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener("keydown", onTrap);
+      setScrollLocked(false);
+      if (prevFocusRef.current && document.contains(prevFocusRef.current)) {
+        prevFocusRef.current.focus();
+      }
+      prevFocusRef.current = null;
+    };
+  }, [isModalOpen, setScrollLocked]);
 
   useEffect(() => {
-    if (!selectedItem) return;
+    if (!isModalOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setSelectedItem(null);
+      } else if (event.key === "ArrowRight" && items.length > 1) {
+        const curIdx = items.findIndex((entry) => entry.id === selectedIdRef.current);
+        setSelectedItem(items[(curIdx + 1) % items.length] ?? null);
+      } else if (event.key === "ArrowLeft" && items.length > 1) {
+        const curIdx = items.findIndex((entry) => entry.id === selectedIdRef.current);
+        setSelectedItem(items[(curIdx - 1 + items.length) % items.length] ?? null);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [selectedItem]);
+  }, [isModalOpen, items]);
 
   const handleInspect = (item: PortfolioShowcaseItem) => {
     trackStudioEvent("portfolio_item_view", {
@@ -256,6 +312,7 @@ export function SpatialVaultWall({
             className="fixed inset-0 z-[90] flex items-center justify-center bg-graphite/55 p-4 sm:p-6 backdrop-blur-sm"
           >
             <motion.div
+              ref={dialogRef}
               initial={reducedMotion ? false : { opacity: 0, scale: 0.94, y: 18 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={reducedMotion ? undefined : { opacity: 0, scale: 0.96, y: 12 }}
@@ -268,6 +325,7 @@ export function SpatialVaultWall({
               className="relative w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl border border-white/75 bg-pearl shadow-[0_32px_90px_rgba(10,12,18,0.42)]"
             >
               <button
+                ref={closeBtnRef}
                 type="button"
                 onClick={() => setSelectedItem(null)}
                 aria-label="Close project preview"

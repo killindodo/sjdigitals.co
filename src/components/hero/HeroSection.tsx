@@ -105,7 +105,7 @@ export function HeroSection() {
                 aria-hidden="true"
               />
               <span className="font-mono text-[11px] sm:text-xs uppercase tracking-[0.16em] text-graphite">
-                SURYAJYOTI.DIGITAL // GAYA -&gt; GLOBAL
+                SURYAJYOTI.DIGITAL // GAYA &rarr; GLOBAL
               </span>
             </div>
 

@@ -37,11 +37,6 @@ export function preloadStudioTextures(): void {
   useTexture.preload(ALL_STUDIO_TEXTURE_PATHS);
 }
 
-// Kick off preload immediately when imported on the client
-if (typeof window !== "undefined") {
-  preloadStudioTextures();
-}
-
 function configureStudioTexture(
   loaded: THREE.Texture | THREE.Texture[],
 ): void {

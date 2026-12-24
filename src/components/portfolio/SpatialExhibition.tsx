@@ -112,6 +112,7 @@ export function SpatialExhibition({
   const [isVideoPlaying, setIsVideoPlaying] = useState(true);
   const [isMuted, setIsMuted] = useState(true);
   const [isInView, setIsInView] = useState(false);
+  const [docHidden, setDocHidden] = useState(false);
 
   const rootRef = useRef<HTMLDivElement | null>(null);
   const plinthRef = useRef<HTMLDivElement | null>(null);
@@ -120,6 +121,13 @@ export function SpatialExhibition({
   const count = items.length;
   const safeIndex = count > 0 ? activeIndex % count : 0;
   const activeItem = items[safeIndex] ?? null;
+
+  useEffect(() => {
+    const handleVisibility = () => setDocHidden(document.hidden);
+    handleVisibility();
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => document.removeEventListener("visibilitychange", handleVisibility);
+  }, []);
 
   useEffect(() => {
     const el = rootRef.current;
@@ -132,16 +140,16 @@ export function SpatialExhibition({
     return () => observer.disconnect();
   }, []);
 
-  // Auto-play active video only while visible and motion is permitted
+  // Auto-play active video only while visible, tab active, and motion is permitted
   useEffect(() => {
     const vid = videoRef.current;
     if (!vid || !activeItem || activeItem.mediaType !== "video") return;
-    if (!reducedMotion && isInView && isVideoPlaying) {
+    if (!reducedMotion && isInView && !docHidden && isVideoPlaying) {
       vid.play().catch(() => {});
     } else {
       vid.pause();
     }
-  }, [activeItem, isInView, isVideoPlaying, reducedMotion]);
+  }, [activeItem, docHidden, isInView, isVideoPlaying, reducedMotion]);
 
   const selectIndex = useCallback(
     (next: number) => {
@@ -339,14 +347,18 @@ export function SpatialExhibition({
                       <>
                         <video
                           ref={videoRef}
-                          src={activeItem.videoSrc}
                           poster={activeItem.poster}
                           muted={isMuted}
                           loop
                           playsInline
                           preload="metadata"
                           className="h-full w-full object-cover"
-                        />
+                        >
+                          <source src={activeItem.videoSrc} type="video/mp4" />
+                          {activeItem.fallbackVideoSrc ? (
+                            <source src={activeItem.fallbackVideoSrc} type="video/mp4" />
+                          ) : null}
+                        </video>
                         <div className="absolute bottom-3 right-3 z-20 flex items-center gap-1.5">
                           <button
                             type="button"
@@ -381,7 +393,6 @@ export function SpatialExhibition({
                         alt={activeItem.title}
                         fill
                         sizes="(max-width: 1024px) 95vw, 60vw"
-                        priority={safeIndex === 0}
                         className={
                           isLogo
                             ? "object-contain p-8 sm:p-12 bg-white"
@@ -513,11 +524,6 @@ export function SpatialExhibition({
                   role="option"
                   aria-selected={isSelected}
                   onClick={() => selectIndex(idx)}
-                  onMouseEnter={() => {
-                    if (!reducedMotion && typeof window !== "undefined" && window.innerWidth >= 1024) {
-                      selectIndex(idx);
-                    }
-                  }}
                   className={`relative shrink-0 lg:shrink w-[230px] lg:w-full min-w-0 snap-start flex items-center gap-3 rounded-2xl border p-2.5 text-left transition-all duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite ${
                     isSelected
                       ? "border-graphite/20 bg-graphite text-pearl shadow-[0_14px_28px_-12px_rgba(17,19,24,0.45)] lg:translate-x-1"

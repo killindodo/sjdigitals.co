@@ -75,7 +75,7 @@ export function Footer() {
             <h2 className="font-mono text-xs uppercase tracking-[0.16em] text-slate-text">
               Direct Studio Desk
             </h2>
-            <ul className="space-y-2.5 text-sm">
+            <ul className="space-y-0.5 text-sm">
               <li>
                 <a
                   href={BRAND_CONFIG.whatsappBaseUrl}
@@ -84,7 +84,7 @@ export function Footer() {
                   onClick={() =>
                     trackStudioEvent("whatsapp_cta_click", { cta_location: "footer" })
                   }
-                  className="inline-flex items-center gap-2 font-medium text-graphite hover:text-amber-700 transition-colors"
+                  className="inline-flex min-h-[40px] items-center gap-2 rounded-lg font-medium text-graphite hover:text-amber-700 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
                 >
                   <MessageCircle className="h-4 w-4 shrink-0 text-solar" aria-hidden="true" />
                   <span>WhatsApp Studio Desk</span>
@@ -94,7 +94,7 @@ export function Footer() {
               <li>
                 <a
                   href={`tel:${BRAND_CONFIG.phoneE164}`}
-                  className="inline-flex items-center gap-2 font-mono text-xs sm:text-sm text-graphite hover:text-amber-700 transition-colors"
+                  className="inline-flex min-h-[40px] items-center gap-2 rounded-lg font-mono text-xs sm:text-sm text-graphite hover:text-amber-700 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
                 >
                   <Phone className="h-4 w-4 shrink-0 text-solar" aria-hidden="true" />
                   <span>{BRAND_CONFIG.phoneDisplay}</span>
@@ -103,7 +103,7 @@ export function Footer() {
               <li>
                 <a
                   href={`mailto:${BRAND_CONFIG.email}`}
-                  className="inline-flex items-center gap-2 text-sm text-graphite hover:text-amber-700 transition-colors break-all"
+                  className="inline-flex min-h-[40px] items-center gap-2 rounded-lg text-sm text-graphite hover:text-amber-700 transition-colors break-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
                 >
                   <Mail className="h-4 w-4 shrink-0 text-solar" aria-hidden="true" />
                   <span>{BRAND_CONFIG.email}</span>
@@ -114,7 +114,7 @@ export function Footer() {
                   href={BRAND_CONFIG.githubUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 font-mono text-xs text-slate-text hover:text-graphite transition-colors"
+                  className="inline-flex min-h-[40px] items-center gap-2 rounded-lg font-mono text-xs text-slate-text hover:text-graphite transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
                 >
                   <Code2 className="h-4 w-4 shrink-0 text-solar" aria-hidden="true" />
                   <span>GitHub // killindodo</span>
@@ -128,38 +128,38 @@ export function Footer() {
             <h2 className="font-mono text-xs uppercase tracking-[0.16em] text-slate-text">
               Studio Navigation
             </h2>
-            <ul className="space-y-2 text-sm text-slate-text">
+            <ul className="space-y-0.5 text-sm text-slate-text">
               <li>
                 <a
                   href="#showcase"
                   onClick={(e) => handleJump(e, "#showcase")}
-                  className="hover:text-graphite transition-colors"
+                  className="inline-flex min-h-[40px] items-center rounded-lg hover:text-graphite transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
                 >
                   Hardware &amp; Service Showcase
                 </a>
               </li>
               <li>
-                  <a
-                    href="#studio-map"
-                    onClick={(e) => handleJump(e, "#studio-map")}
-                    className="hover:text-graphite transition-colors"
-                  >
-                    Build Your Package
-                  </a>
+                <a
+                  href="#studio-map"
+                  onClick={(e) => handleJump(e, "#studio-map")}
+                  className="inline-flex min-h-[40px] items-center rounded-lg hover:text-graphite transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+                >
+                  Build Your Package
+                </a>
               </li>
               <li>
                 <a
                   href="#selected-work"
                   onClick={(e) => handleJump(e, "#selected-work")}
-                  className="hover:text-graphite transition-colors"
+                  className="inline-flex min-h-[40px] items-center rounded-lg hover:text-graphite transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
                 >
                   Selected Work
                 </a>
               </li>
-              <li className="pt-2 border-t border-graphite/10">
+              <li className="pt-1 border-t border-graphite/10">
                 <Link
                   href="/privacy-policy"
-                  className="hover:text-graphite transition-colors"
+                  className="inline-flex min-h-[40px] items-center rounded-lg hover:text-graphite transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
                 >
                   Privacy Policy
                 </Link>
@@ -167,7 +167,7 @@ export function Footer() {
               <li>
                 <Link
                   href="/terms"
-                  className="hover:text-graphite transition-colors"
+                  className="inline-flex min-h-[40px] items-center rounded-lg hover:text-graphite transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
                 >
                   Terms of Service
                 </Link>
@@ -201,7 +201,7 @@ export function Footer() {
             <button
               type="button"
               onClick={openFollowUpPopup}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-1 font-medium text-graphite hover:text-solar transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-1 font-medium text-graphite hover:text-amber-700 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
             >
               <PhoneCall className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
               <span>Request Callback</span>

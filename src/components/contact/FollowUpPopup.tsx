@@ -39,7 +39,7 @@ export function openFollowUpPopup() {
 
 export function FollowUpPopup() {
   const { config } = useStudioSite();
-  const { reducedMotion, openedServiceInfo } = useStudioRuntime();
+  const { reducedMotion, openedServiceInfo, setScrollLocked } = useStudioRuntime();
 
   const [isOpen, setIsOpen] = useState(false);
   const [name, setName] = useState("");
@@ -49,14 +49,22 @@ export function FollowUpPopup() {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [invalidField, setInvalidField] = useState<"name" | "phone" | null>(null);
   const [submittedId, setSubmittedId] = useState<string | null>(null);
 
+  const dialogRef = useRef<HTMLElement | null>(null);
   const nameInputRef = useRef<HTMLInputElement | null>(null);
+  const previousActiveRef = useRef<HTMLElement | null>(null);
+  const openedServiceInfoRef = useRef(openedServiceInfo);
+  useEffect(() => {
+    openedServiceInfoRef.current = openedServiceInfo;
+  }, [openedServiceInfo]);
   const titleId = useId();
   const nameFieldId = useId();
   const phoneFieldId = useId();
+  const errorId = useId();
 
-  // Auto-open gently 10s after visitor begins scrolling unless dismissed/submitted or another modal is open
+  // Auto-open gently after visitor begins scrolling unless dismissed/submitted or another modal is open
   useEffect(() => {
     if (!config.followupPopup.enabled || typeof window === "undefined") {
       return;
@@ -78,7 +86,10 @@ export function FollowUpPopup() {
       if (started) return;
       started = true;
       timerId = window.setTimeout(() => {
-        if (!openedServiceInfo) {
+        const anotherDialogOpen = Boolean(
+          document.querySelector('[role="dialog"][aria-modal="true"]'),
+        );
+        if (!openedServiceInfoRef.current && !anotherDialogOpen) {
           setIsOpen(true);
         }
       }, delayMs);
@@ -101,11 +112,13 @@ export function FollowUpPopup() {
       window.removeEventListener("scroll", onScroll);
       if (timerId !== null) window.clearTimeout(timerId);
     };
-  }, [config.followupPopup.delaySeconds, config.followupPopup.enabled, openedServiceInfo]);
+  }, [config.followupPopup.delaySeconds, config.followupPopup.enabled]);
 
   // Support explicit manual trigger button ("Request Callback")
   useEffect(() => {
     const handleManualOpen = () => {
+      setErrorMsg(null);
+      setSubmittedId(null);
       setIsOpen(true);
     };
     window.addEventListener("sj-open-followup-popup", handleManualOpen);
@@ -123,28 +136,71 @@ export function FollowUpPopup() {
     }
   }, []);
 
+  const handleExitComplete = useCallback(() => {
+    setErrorMsg(null);
+    setInvalidField(null);
+    setSubmittedId(null);
+  }, []);
+
   useEffect(() => {
     if (!isOpen) return;
+    previousActiveRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setScrollLocked(true);
+
+    const focusTimer = window.setTimeout(() => {
+      nameInputRef.current?.focus();
+    }, 30);
+
     const handleKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         handleDismiss();
+        return;
+      }
+      if (event.key === "Tab" && dialogRef.current) {
+        const focusables = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), input:not([disabled]):not([tabindex="-1"]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          ),
+        ).filter((el) => el.offsetParent !== null);
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
-  }, [handleDismiss, isOpen]);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener("keydown", handleKey);
+      setScrollLocked(false);
+      if (previousActiveRef.current && document.contains(previousActiveRef.current)) {
+        previousActiveRef.current.focus();
+      }
+      previousActiveRef.current = null;
+    };
+  }, [handleDismiss, isOpen, setScrollLocked]);
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     if (isSubmitting) return;
     setErrorMsg(null);
+    setInvalidField(null);
 
     if (name.trim().length < 2) {
+      setInvalidField("name");
       setErrorMsg("Please enter your name (at least 2 letters).");
       return;
     }
     const digits = phone.replace(/\D/g, "");
     if (digits.length < 10 || digits.length > 15) {
+      setInvalidField("phone");
       setErrorMsg("Please enter a valid 10-digit mobile or WhatsApp number.");
       return;
     }
@@ -182,19 +238,24 @@ export function FollowUpPopup() {
         // ignore
       }
     } catch {
-      setErrorMsg("Network hiccup—please retry or tap WhatsApp below.");
+      setErrorMsg("Unable to reach the server. Please retry or tap WhatsApp below.");
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  const trimmedPhone = phone.trim();
   const whatsappHref = buildWhatsAppInquiryUrl(
     { stationIds: [] },
-    { note: `Callback request from ${name || "website visitor"} (${phone}): ${interest}` },
+    {
+      note: `Callback request from ${name.trim() || "website visitor"}${
+        trimmedPhone ? ` (${trimmedPhone})` : ""
+      }: ${interest}`,
+    },
   );
 
   return (
-    <AnimatePresence>
+    <AnimatePresence onExitComplete={handleExitComplete}>
       {isOpen ? (
         <motion.div
           key="followup-callback-backdrop"
@@ -209,6 +270,7 @@ export function FollowUpPopup() {
           className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-[#090B10]/50 backdrop-blur-md p-3 sm:p-5 pointer-events-auto"
         >
           <motion.section
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
@@ -216,7 +278,7 @@ export function FollowUpPopup() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reducedMotion ? undefined : { opacity: 0, y: 16, scale: 0.96 }}
             transition={{ duration: reducedMotion ? 0 : 0.28, ease: [0.16, 1, 0.3, 1] }}
-            className="glass-frosted-dark relative w-full max-w-md rounded-3xl p-5 sm:p-6 text-white shadow-[0_32px_90px_rgba(0,0,0,0.48)]"
+            className="glass-frosted-dark relative w-full max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain rounded-3xl p-5 sm:p-6 text-white shadow-[0_32px_90px_rgba(0,0,0,0.48)]"
           >
             <div
               aria-hidden="true"
@@ -244,7 +306,7 @@ export function FollowUpPopup() {
                 type="button"
                 onClick={handleDismiss}
                 aria-label="Dismiss callback popup"
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white transition-colors hover:bg-white hover:text-graphite cursor-pointer"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white transition-colors hover:bg-white hover:text-graphite cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -267,7 +329,7 @@ export function FollowUpPopup() {
                     href={whatsappHref}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="soft-pill-btn inline-flex min-h-[44px] items-center justify-center gap-2 bg-white px-4 py-2 text-xs sm:text-sm font-semibold text-graphite"
+                    className="soft-pill-btn inline-flex min-h-[48px] items-center justify-center gap-2 bg-white px-4 py-2 text-xs sm:text-sm font-semibold text-graphite focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                   >
                     <MessageCircle className="h-4 w-4 text-amber-600" aria-hidden="true" />
                     <span>Message on WhatsApp Now</span>
@@ -275,7 +337,7 @@ export function FollowUpPopup() {
                   <button
                     type="button"
                     onClick={handleDismiss}
-                    className="soft-pill-btn inline-flex min-h-[40px] items-center justify-center border border-white/20 bg-white/10 px-4 py-2 text-xs font-medium text-white cursor-pointer"
+                    className="soft-pill-btn inline-flex min-h-[44px] items-center justify-center border border-white/20 bg-white/10 px-4 py-2 text-xs font-medium text-white cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                   >
                     Back to Website
                   </button>
@@ -307,10 +369,17 @@ export function FollowUpPopup() {
                     id={nameFieldId}
                     type="text"
                     required
+                    autoComplete="name"
                     value={name}
-                    onChange={(e) => setName(e.target.value)}
+                    onChange={(e) => {
+                      setName(e.target.value);
+                      if (invalidField === "name") setInvalidField(null);
+                      if (errorMsg) setErrorMsg(null);
+                    }}
+                    aria-invalid={invalidField === "name"}
+                    aria-describedby={invalidField === "name" && errorMsg ? errorId : undefined}
                     placeholder="e.g. Rahul Sharma / Galaxy Cafe"
-                    className="w-full rounded-xl border border-white/20 bg-white/10 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-300/60 focus:border-amber-400 focus:outline-none"
+                    className="w-full rounded-xl border border-white/20 bg-white/10 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-300/75 focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
                   />
                 </div>
 
@@ -324,11 +393,19 @@ export function FollowUpPopup() {
                   <input
                     id={phoneFieldId}
                     type="tel"
+                    inputMode="tel"
                     required
+                    autoComplete="tel"
                     value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
+                    onChange={(e) => {
+                      setPhone(e.target.value);
+                      if (invalidField === "phone") setInvalidField(null);
+                      if (errorMsg) setErrorMsg(null);
+                    }}
+                    aria-invalid={invalidField === "phone"}
+                    aria-describedby={invalidField === "phone" && errorMsg ? errorId : undefined}
                     placeholder="e.g. 98765 43210"
-                    className="w-full rounded-xl border border-white/20 bg-white/10 px-3.5 py-2.5 font-mono text-sm text-white placeholder:text-slate-300/60 focus:border-amber-400 focus:outline-none"
+                    className="w-full rounded-xl border border-white/20 bg-white/10 px-3.5 py-2.5 font-mono text-sm text-white placeholder:text-slate-300/75 focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
                   />
                 </div>
 
@@ -343,8 +420,9 @@ export function FollowUpPopup() {
                         <button
                           key={opt}
                           type="button"
+                          aria-pressed={active}
                           onClick={() => setInterest(opt)}
-                          className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                          className={`min-h-[36px] rounded-full border px-3 py-1.5 text-[11px] font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
                             active
                               ? "border-amber-300 bg-white text-graphite font-semibold"
                               : "border-white/20 bg-white/8 text-slate-100 hover:bg-white/15"
@@ -358,7 +436,7 @@ export function FollowUpPopup() {
                 </div>
 
                 {errorMsg ? (
-                  <p role="alert" className="text-xs text-rose-300">
+                  <p id={errorId} role="alert" className="text-xs text-rose-300">
                     {errorMsg}
                   </p>
                 ) : null}
@@ -367,7 +445,7 @@ export function FollowUpPopup() {
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="soft-pill-btn prismatic-border-hover flex-1 inline-flex min-h-[46px] items-center justify-center gap-2 bg-white px-5 py-2.5 text-sm font-semibold text-graphite shadow-md hover:bg-pearl disabled:opacity-60 cursor-pointer"
+                    className="soft-pill-btn prismatic-border-hover flex-1 inline-flex min-h-[48px] items-center justify-center gap-2 bg-white px-5 py-2.5 text-sm font-semibold text-graphite shadow-md hover:bg-pearl disabled:opacity-60 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
                   >
                     {isSubmitting ? (
                       <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -380,7 +458,7 @@ export function FollowUpPopup() {
                   <button
                     type="button"
                     onClick={handleDismiss}
-                    className="soft-pill-btn inline-flex min-h-[46px] items-center justify-center border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-medium text-white hover:bg-white/20 cursor-pointer"
+                    className="soft-pill-btn inline-flex min-h-[48px] items-center justify-center border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-medium text-white hover:bg-white/20 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                   >
                     Later
                   </button>

@@ -3,8 +3,20 @@
 import { motion, useScroll, useSpring, useTransform } from "framer-motion";
 import { useStudioRuntime } from "@/components/motion/StudioRuntimeProvider";
 
-export function ScrollAtmosphere() {
-  const { reducedMotion } = useStudioRuntime();
+function StaticAtmosphere() {
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-0 z-[5] overflow-hidden"
+    >
+      <div className="absolute -top-24 -left-24 h-[52vh] w-[52vw] rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.22)_0%,rgba(56,189,248,0)_68%)]" />
+      <div className="absolute -bottom-24 -right-24 h-[55vh] w-[55vw] rounded-full bg-[radial-gradient(circle,rgba(245,158,11,0.2)_0%,rgba(245,158,11,0)_68%)]" />
+      <div className="absolute top-[22%] left-[-15%] h-[220px] w-[130%] bg-gradient-to-r from-transparent via-white/25 to-transparent opacity-25" />
+    </div>
+  );
+}
+
+function AnimatedAtmosphere() {
   const { scrollYProgress } = useScroll();
   const smoothProgress = useSpring(scrollYProgress, {
     stiffness: 180,
@@ -30,7 +42,7 @@ export function ScrollAtmosphere() {
       >
         <motion.div
           className="h-full w-full origin-left bg-gradient-to-r from-[#38BDF8] via-[#A855F7] to-[#F59E0B] shadow-[0_0_12px_rgba(245,158,11,0.55)]"
-          style={{ scaleX: reducedMotion ? scrollYProgress : smoothProgress }}
+          style={{ scaleX: smoothProgress }}
         />
       </div>
 
@@ -40,29 +52,26 @@ export function ScrollAtmosphere() {
         className="pointer-events-none fixed inset-0 z-[5] overflow-hidden"
       >
         <motion.div
-          style={reducedMotion ? undefined : { y: cyanParallaxY }}
-          className={`absolute -top-24 -left-24 h-[52vh] w-[52vw] rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.28)_0%,rgba(56,189,248,0)_68%)] will-change-transform ${
-            reducedMotion ? "" : "animate-aurora-a"
-          }`}
+          style={{ y: cyanParallaxY }}
+          className="absolute -top-24 -left-24 h-[52vh] w-[52vw] rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.28)_0%,rgba(56,189,248,0)_68%)] animate-aurora-a"
         />
 
         <motion.div
-          style={reducedMotion ? undefined : { y: amberParallaxY }}
-          className={`absolute -bottom-24 -right-24 h-[55vh] w-[55vw] rounded-full bg-[radial-gradient(circle,rgba(245,158,11,0.24)_0%,rgba(245,158,11,0)_68%)] will-change-transform ${
-            reducedMotion ? "" : "animate-aurora-b"
-          }`}
+          style={{ y: amberParallaxY }}
+          className="absolute -bottom-24 -right-24 h-[55vh] w-[55vw] rounded-full bg-[radial-gradient(circle,rgba(245,158,11,0.24)_0%,rgba(245,158,11,0)_68%)] animate-aurora-b"
         />
 
         {/* Diagonal frosted prismatic refraction band shifting gently on scroll */}
         <motion.div
-          style={
-            reducedMotion
-              ? { opacity: 0.25 }
-              : { rotate: ribbonRotate, opacity: ribbonOpacity }
-          }
-          className="absolute top-[22%] left-[-15%] h-[220px] w-[130%] bg-gradient-to-r from-transparent via-white/28 to-transparent will-change-transform"
+          style={{ rotate: ribbonRotate, opacity: ribbonOpacity }}
+          className="absolute top-[22%] left-[-15%] h-[220px] w-[130%] bg-gradient-to-r from-transparent via-white/28 to-transparent"
         />
       </div>
     </>
   );
+}
+
+export function ScrollAtmosphere() {
+  const { reducedMotion } = useStudioRuntime();
+  return reducedMotion ? <StaticAtmosphere /> : <AnimatedAtmosphere />;
 }

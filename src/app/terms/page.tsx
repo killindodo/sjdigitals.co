@@ -17,23 +17,26 @@ export default function TermsOfServicePage() {
   return (
     <div className="min-h-screen bg-apple-discover text-graphite flex flex-col">
       <header className="border-b border-graphite/10 bg-white/55 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-4xl items-center justify-between px-6 py-4">
+        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-x-5 gap-y-2 px-4 sm:px-6 py-3">
           <Link
             href="/"
-            className="inline-flex items-center gap-2.5 text-sm font-medium text-graphite hover:text-solar transition-colors"
+            className="inline-flex min-h-[40px] items-center gap-2.5 rounded-lg text-sm font-medium text-graphite hover:text-amber-700 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
           >
             <span className="inline-block h-2 w-2 rounded-full bg-solar" aria-hidden="true" />
             <span className="font-sans font-semibold tracking-tight">
               {BRAND_CONFIG.brandName}
             </span>
           </Link>
-          <nav aria-label="Legal navigation" className="flex items-center gap-5 text-sm">
-            <Link href="/" className="text-slate-text hover:text-graphite transition-colors">
+          <nav aria-label="Legal navigation" className="flex flex-wrap items-center gap-4 text-sm">
+            <Link
+              href="/"
+              className="inline-flex min-h-[40px] items-center rounded-lg text-slate-text hover:text-graphite transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+            >
               Studio Home
             </Link>
             <Link
               href="/privacy-policy"
-              className="text-slate-text hover:text-graphite transition-colors"
+              className="inline-flex min-h-[40px] items-center rounded-lg text-slate-text hover:text-graphite transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
             >
               Privacy Policy
             </Link>
@@ -134,7 +137,7 @@ export default function TermsOfServicePage() {
                 Use of this site is also governed by our{" "}
                 <Link
                   href="/privacy-policy"
-                  className="font-medium text-graphite underline decoration-graphite/30 hover:text-solar"
+                  className="rounded-sm font-medium text-graphite underline decoration-graphite/30 hover:text-amber-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
                 >
                   Privacy Policy
                 </Link>{" "}
@@ -171,7 +174,7 @@ export default function TermsOfServicePage() {
                   <span className="text-slate-text">Email:</span>{" "}
                   <a
                     href={`mailto:${BRAND_CONFIG.email}`}
-                    className="font-mono underline decoration-graphite/30 hover:text-solar"
+                    className="rounded-sm font-mono break-all underline decoration-graphite/30 hover:text-amber-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
                   >
                     {BRAND_CONFIG.email}
                   </a>
@@ -180,7 +183,7 @@ export default function TermsOfServicePage() {
                   <span className="text-slate-text">Phone / WhatsApp:</span>{" "}
                   <a
                     href={`tel:${BRAND_CONFIG.phoneE164}`}
-                    className="font-mono underline decoration-graphite/30 hover:text-solar"
+                    className="rounded-sm font-mono underline decoration-graphite/30 hover:text-amber-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
                   >
                     {BRAND_CONFIG.phoneDisplay}
                   </a>
@@ -199,10 +202,16 @@ export default function TermsOfServicePage() {
           </p>
           <div className="flex flex-wrap items-center gap-4">
             <CookiePreferencesButton />
-            <Link href="/privacy-policy" className="hover:text-graphite transition-colors">
+            <Link
+              href="/privacy-policy"
+              className="inline-flex min-h-[40px] items-center rounded-lg hover:text-graphite transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+            >
               Privacy Policy
             </Link>
-            <Link href="/terms" className="text-graphite font-medium">
+            <Link
+              href="/terms"
+              className="inline-flex min-h-[40px] items-center rounded-lg text-graphite font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+            >
               Terms of Service
             </Link>
           </div>

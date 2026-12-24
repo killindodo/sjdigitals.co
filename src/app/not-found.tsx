@@ -1,5 +1,14 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Home, Compass } from "lucide-react";
+
+export const metadata: Metadata = {
+  title: "Page Not Found",
+  robots: {
+    index: false,
+    follow: false,
+  },
+};
 
 export default function NotFound() {
   return (
@@ -20,7 +29,7 @@ export default function NotFound() {
         <div className="mt-6">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 rounded-xl bg-graphite px-4 py-2.5 text-sm font-medium text-pearl transition active:scale-[0.98] hover:bg-graphite/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solar"
+            className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-graphite px-5 py-2.5 text-sm font-medium text-pearl transition active:scale-[0.98] hover:bg-graphite/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solar"
           >
             <Home className="h-4 w-4" aria-hidden="true" />
             Back to homepage

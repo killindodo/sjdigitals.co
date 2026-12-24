@@ -59,23 +59,46 @@ export default function AdminDashboardPage() {
 
   const [overview, setOverview] = useState<AdminOverviewData | null>(null);
   const [draftConfig, setDraftConfig] = useState<StudioSiteConfig | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
-  const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
+  const [saveFeedback, setSaveFeedback] = useState<{
+    kind: "success" | "error";
+    text: string;
+  } | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const loadOverview = useCallback(async () => {
-    const res = await fetch("/api/admin/overview", { cache: "no-store" });
-    if (res.status === 401) {
-      setAuthenticated(false);
-      setOverview(null);
-      return;
-    }
-    const data = (await res.json().catch(() => null)) as
-      | ({ ok: true } & AdminOverviewData)
-      | null;
-    if (data?.ok) {
-      setAuthenticated(true);
-      setOverview(data);
-      setDraftConfig(data.config);
+    setRefreshing(true);
+    setActionError(null);
+    try {
+      const res = await fetch("/api/admin/overview", { cache: "no-store" });
+      if (res.status === 401) {
+        setAuthenticated(false);
+        setOverview(null);
+        setDraftConfig(null);
+        setConfirmDeleteId(null);
+        setSaveFeedback(null);
+        return;
+      }
+      if (!res.ok) {
+        setActionError("Unable to refresh studio data. Please retry.");
+        return;
+      }
+      const data = (await res.json().catch(() => null)) as
+        | ({ ok: true } & AdminOverviewData)
+        | null;
+      if (data?.ok) {
+        setAuthenticated(true);
+        setOverview(data);
+        setDraftConfig(data.config);
+      } else {
+        setActionError("Unexpected response while loading studio data.");
+      }
+    } catch {
+      setActionError("Network error while loading studio data. Please retry.");
+    } finally {
+      setRefreshing(false);
     }
   }, []);
 
@@ -90,6 +113,8 @@ export default function AdminDashboardPage() {
           setAuthenticated(true);
           await loadOverview();
         }
+      } catch {
+        setAuthError("Unable to verify session right now. Please try signing in.");
       } finally {
         setAuthChecked(true);
       }
@@ -118,35 +143,62 @@ export default function AdminDashboardPage() {
       setPasscode("");
       setAuthenticated(true);
       await loadOverview();
+    } catch {
+      setAuthError("Network error while signing in. Please retry.");
     } finally {
       setAuthLoading(false);
     }
   };
 
   const handleLogout = async () => {
-    await fetch("/api/admin/auth", { method: "DELETE" });
+    setActionError(null);
+    try {
+      await fetch("/api/admin/auth", { method: "DELETE" });
+    } catch {
+      // Clear local session view even if request fails
+    }
     setAuthenticated(false);
     setOverview(null);
     setDraftConfig(null);
+    setConfirmDeleteId(null);
+    setSaveFeedback(null);
   };
 
   const handleStatusChange = async (leadId: string, status: LeadStatus) => {
-    const res = await fetch(`/api/admin/leads/${encodeURIComponent(leadId)}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status }),
-    });
-    if (res.ok) {
+    setActionError(null);
+    try {
+      const res = await fetch(`/api/admin/leads/${encodeURIComponent(leadId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (!res.ok) {
+        setActionError("Unable to update lead status. Refreshing list.");
+      }
       await loadOverview();
+    } catch {
+      setActionError("Network error while updating lead status.");
     }
   };
 
   const handleDeleteLead = async (leadId: string) => {
-    const res = await fetch(`/api/admin/leads/${encodeURIComponent(leadId)}`, {
-      method: "DELETE",
-    });
-    if (res.ok) {
+    if (confirmDeleteId !== leadId) {
+      setConfirmDeleteId(leadId);
+      return;
+    }
+    setConfirmDeleteId(null);
+    setActionError(null);
+    try {
+      const res = await fetch(`/api/admin/leads/${encodeURIComponent(leadId)}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        setActionError("Unable to delete lead right now. Please retry.");
+        return;
+      }
       await loadOverview();
+    } catch {
+      setActionError("Network error while deleting lead. Please retry.");
     }
   };
 
@@ -167,12 +219,23 @@ export default function AdminDashboardPage() {
         config?: StudioSiteConfig;
       } | null;
       if (!res.ok || !data?.ok) {
-        setSaveFeedback(data?.error ?? "Unable to save settings.");
+        setSaveFeedback({
+          kind: "error",
+          text: data?.error ?? "Unable to save settings.",
+        });
         return;
       }
       if (data.config) setDraftConfig(data.config);
-      setSaveFeedback("Saved & published to live website.");
+      setSaveFeedback({
+        kind: "success",
+        text: "Saved & published to live website.",
+      });
       await loadOverview();
+    } catch {
+      setSaveFeedback({
+        kind: "error",
+        text: "Network error while saving settings. Please retry.",
+      });
     } finally {
       setSavingSettings(false);
     }
@@ -197,7 +260,7 @@ export default function AdminDashboardPage() {
           <div>
             <Link
               href="/"
-              className="soft-pill-btn inline-flex items-center gap-2 border border-white/65 bg-white/55 px-4 py-2 text-xs font-semibold text-graphite backdrop-blur-md"
+              className="soft-pill-btn inline-flex min-h-[40px] items-center gap-2 border border-white/65 bg-white/55 px-4 py-2 text-xs font-semibold text-graphite backdrop-blur-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
             >
               <ArrowLeft className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
               <span>Back to Live Website</span>
@@ -214,16 +277,20 @@ export default function AdminDashboardPage() {
             <div className="flex items-center gap-2">
               <button
                 type="button"
+                disabled={refreshing}
                 onClick={() => void loadOverview()}
-                className="soft-pill-btn inline-flex min-h-[42px] items-center gap-1.5 border border-white/65 bg-white/55 px-4 py-2 text-xs font-semibold text-graphite backdrop-blur-md cursor-pointer"
+                className="soft-pill-btn inline-flex min-h-[42px] items-center gap-1.5 border border-white/65 bg-white/55 px-4 py-2 text-xs font-semibold text-graphite backdrop-blur-md cursor-pointer disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
               >
-                <RefreshCw className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
-                <span>Refresh</span>
+                <RefreshCw
+                  className={`h-3.5 w-3.5 text-solar ${refreshing ? "animate-spin" : ""}`}
+                  aria-hidden="true"
+                />
+                <span>{refreshing ? "Refreshing..." : "Refresh"}</span>
               </button>
               <button
                 type="button"
                 onClick={() => void handleLogout()}
-                className="soft-pill-btn inline-flex min-h-[42px] items-center gap-1.5 bg-graphite px-4 py-2 text-xs font-semibold text-pearl cursor-pointer"
+                className="soft-pill-btn inline-flex min-h-[42px] items-center gap-1.5 bg-graphite px-4 py-2 text-xs font-semibold text-pearl cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
               >
                 <LogOut className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
                 <span>Sign Out</span>
@@ -233,8 +300,16 @@ export default function AdminDashboardPage() {
         </div>
 
         {!authChecked ? (
-          <div className="glass-surface rounded-3xl p-8 text-center text-sm text-slate-text">
-            Checking studio session...
+          <div className="space-y-6" aria-busy="true" aria-label="Checking studio session">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              {[0, 1, 2, 3].map((slot) => (
+                <div
+                  key={slot}
+                  className="glass-surface h-24 rounded-2xl p-5 animate-pulse"
+                />
+              ))}
+            </div>
+            <div className="glass-surface h-48 rounded-3xl p-6 animate-pulse" />
           </div>
         ) : !authenticated ? (
           <form
@@ -262,15 +337,21 @@ export default function AdminDashboardPage() {
                 id="admin-passcode"
                 type="password"
                 required
+                autoComplete="current-password"
                 value={passcode}
-                onChange={(e) => setPasscode(e.target.value)}
+                onChange={(e) => {
+                  setPasscode(e.target.value);
+                  if (authError) setAuthError(null);
+                }}
+                aria-invalid={Boolean(authError)}
+                aria-describedby={authError ? "admin-auth-error" : undefined}
                 placeholder="Enter owner passcode"
-                className="w-full rounded-2xl border border-graphite/15 bg-white/75 px-4 py-3 text-sm text-graphite focus:border-graphite focus:outline-none"
+                className="w-full rounded-2xl border border-graphite/15 bg-white/75 px-4 py-3 text-sm text-graphite focus:border-graphite focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
               />
             </div>
 
             {authError ? (
-              <p role="alert" className="mt-3 text-xs font-medium text-rose-700">
+              <p id="admin-auth-error" role="alert" className="mt-3 text-xs font-medium text-rose-700">
                 {authError}
               </p>
             ) : null}
@@ -278,7 +359,7 @@ export default function AdminDashboardPage() {
             <button
               type="submit"
               disabled={authLoading}
-              className="mt-5 soft-pill-btn prismatic-border-hover inline-flex min-h-[46px] w-full items-center justify-center gap-2 bg-graphite px-5 py-3 text-sm font-semibold text-pearl cursor-pointer"
+              className="mt-5 soft-pill-btn prismatic-border-hover inline-flex min-h-[48px] w-full items-center justify-center gap-2 bg-graphite px-5 py-3 text-sm font-semibold text-pearl cursor-pointer disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
             >
               <ShieldCheck className="h-4 w-4 text-solar" aria-hidden="true" />
               <span>{authLoading ? "Unlocking..." : "Unlock Studio Controls"}</span>
@@ -286,6 +367,15 @@ export default function AdminDashboardPage() {
           </form>
         ) : overview && draftConfig ? (
           <div className="space-y-8">
+            {actionError ? (
+              <p
+                role="alert"
+                className="rounded-2xl border border-rose-500/30 bg-rose-50/90 px-4 py-3 text-xs sm:text-sm font-medium text-rose-800"
+              >
+                {actionError}
+              </p>
+            ) : null}
+
             {/* Live Traffic & Leads KPI Strip */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="glass-surface rounded-2xl p-5">
@@ -363,7 +453,7 @@ export default function AdminDashboardPage() {
                             </span>
                             <a
                               href={`tel:${lead.phone}`}
-                              className="font-mono text-sm font-medium text-blue-700 underline"
+                              className="rounded-sm font-mono text-sm font-medium text-blue-700 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
                             >
                               {lead.phone}
                             </a>
@@ -390,7 +480,7 @@ export default function AdminDashboardPage() {
                         <div className="flex flex-wrap items-center gap-2 shrink-0">
                           <a
                             href={`tel:${lead.phone}`}
-                            className="soft-pill-btn inline-flex min-h-[38px] items-center gap-1.5 border border-graphite/15 bg-white px-3 py-1.5 text-xs font-semibold text-graphite"
+                            className="soft-pill-btn inline-flex min-h-[40px] items-center gap-1.5 border border-graphite/15 bg-white px-3.5 py-1.5 text-xs font-semibold text-graphite focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
                           >
                             <Phone className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
                             <span>Call</span>
@@ -400,7 +490,7 @@ export default function AdminDashboardPage() {
                             href={waReply}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="soft-pill-btn inline-flex min-h-[38px] items-center gap-1.5 bg-graphite px-3 py-1.5 text-xs font-semibold text-pearl"
+                            className="soft-pill-btn inline-flex min-h-[40px] items-center gap-1.5 bg-graphite px-3.5 py-1.5 text-xs font-semibold text-pearl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
                           >
                             <MessageCircle className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
                             <span>WhatsApp</span>
@@ -415,7 +505,7 @@ export default function AdminDashboardPage() {
                                 e.target.value as LeadStatus,
                               )
                             }
-                            className="rounded-xl border border-graphite/15 bg-white px-2.5 py-2 font-mono text-xs text-graphite"
+                            className="min-h-[40px] rounded-xl border border-graphite/15 bg-white px-2.5 py-2 font-mono text-xs text-graphite focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
                           >
                             {LEAD_STATUS_OPTIONS.map((st) => (
                               <option key={st} value={st}>
@@ -424,14 +514,33 @@ export default function AdminDashboardPage() {
                             ))}
                           </select>
 
-                          <button
-                            type="button"
-                            onClick={() => void handleDeleteLead(lead.id)}
-                            aria-label={`Delete lead ${lead.name}`}
-                            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-rose-500/25 bg-rose-500/10 text-rose-700 hover:bg-rose-600 hover:text-white cursor-pointer"
-                          >
-                            <Trash2 className="h-4 w-4" aria-hidden="true" />
-                          </button>
+                          {confirmDeleteId === lead.id ? (
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => void handleDeleteLead(lead.id)}
+                                className="inline-flex min-h-[40px] items-center rounded-xl bg-rose-600 px-3 text-xs font-semibold text-white hover:bg-rose-700 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700"
+                              >
+                                Confirm
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(null)}
+                                className="inline-flex min-h-[40px] items-center rounded-xl border border-graphite/15 bg-white px-3 text-xs font-medium text-graphite hover:bg-pearl cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteLead(lead.id)}
+                              aria-label={`Delete lead ${lead.name}`}
+                              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-rose-500/25 bg-rose-500/10 text-rose-700 hover:bg-rose-600 hover:text-white cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700"
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          )}
                         </div>
                       </div>
                     );
@@ -459,7 +568,7 @@ export default function AdminDashboardPage() {
                 <button
                   type="submit"
                   disabled={savingSettings}
-                  className="soft-pill-btn prismatic-border-hover inline-flex min-h-[44px] items-center gap-2 bg-graphite px-5 py-2.5 text-xs sm:text-sm font-semibold text-pearl cursor-pointer"
+                  className="soft-pill-btn prismatic-border-hover inline-flex min-h-[48px] items-center gap-2 bg-graphite px-5 py-2.5 text-xs sm:text-sm font-semibold text-pearl cursor-pointer disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
                 >
                   <Save className="h-4 w-4 text-solar" aria-hidden="true" />
                   <span>{savingSettings ? "Saving..." : "Save & Publish Live"}</span>
@@ -468,10 +577,14 @@ export default function AdminDashboardPage() {
 
               {saveFeedback ? (
                 <p
-                  role="status"
-                  className="rounded-xl border border-emerald-600/25 bg-emerald-500/15 px-4 py-2 text-xs sm:text-sm font-semibold text-emerald-900"
+                  role={saveFeedback.kind === "error" ? "alert" : "status"}
+                  className={`rounded-xl border px-4 py-2 text-xs sm:text-sm font-semibold ${
+                    saveFeedback.kind === "error"
+                      ? "border-rose-500/30 bg-rose-50/90 text-rose-800"
+                      : "border-emerald-600/25 bg-emerald-500/15 text-emerald-900"
+                  }`}
                 >
-                  {saveFeedback}
+                  {saveFeedback.text}
                 </p>
               ) : null}
 
@@ -482,10 +595,11 @@ export default function AdminDashboardPage() {
                     <h3 className="font-semibold text-sm text-graphite">
                       Top Offer &amp; Launch Banner
                     </h3>
-                    <label className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer">
+                    <label className="inline-flex min-h-[40px] items-center gap-2 text-xs font-medium cursor-pointer">
                       <input
                         type="checkbox"
                         checked={draftConfig.promoBanner.enabled}
+                        className="h-4 w-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
                         onChange={(e) =>
                           setDraftConfig({
                             ...draftConfig,
@@ -502,6 +616,7 @@ export default function AdminDashboardPage() {
 
                   <input
                     type="text"
+                    aria-label="Top offer banner badge label"
                     value={draftConfig.promoBanner.badge}
                     onChange={(e) =>
                       setDraftConfig({
@@ -513,10 +628,11 @@ export default function AdminDashboardPage() {
                       })
                     }
                     placeholder="Badge label"
-                    className="w-full rounded-xl border border-graphite/15 bg-white/80 px-3 py-2 text-xs font-mono"
+                    className="w-full rounded-xl border border-graphite/15 bg-white/80 px-3 py-2 text-xs font-mono focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
                   />
                   <input
                     type="text"
+                    aria-label="Top offer banner message text"
                     value={draftConfig.promoBanner.text}
                     onChange={(e) =>
                       setDraftConfig({
@@ -528,7 +644,7 @@ export default function AdminDashboardPage() {
                       })
                     }
                     placeholder="Offer text shown on website"
-                    className="w-full rounded-xl border border-graphite/15 bg-white/80 px-3 py-2 text-sm"
+                    className="w-full rounded-xl border border-graphite/15 bg-white/80 px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
                   />
                 </div>
 
@@ -538,10 +654,11 @@ export default function AdminDashboardPage() {
                     <h3 className="font-semibold text-sm text-graphite">
                       10-Second Callback Pop-Up
                     </h3>
-                    <label className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer">
+                    <label className="inline-flex min-h-[40px] items-center gap-2 text-xs font-medium cursor-pointer">
                       <input
                         type="checkbox"
                         checked={draftConfig.followupPopup.enabled}
+                        className="h-4 w-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
                         onChange={(e) =>
                           setDraftConfig({
                             ...draftConfig,
@@ -558,6 +675,7 @@ export default function AdminDashboardPage() {
 
                   <input
                     type="text"
+                    aria-label="Callback popup headline"
                     value={draftConfig.followupPopup.headline}
                     onChange={(e) =>
                       setDraftConfig({
@@ -569,11 +687,14 @@ export default function AdminDashboardPage() {
                       })
                     }
                     placeholder="Popup headline"
-                    className="w-full rounded-xl border border-graphite/15 bg-white/80 px-3 py-2 text-sm"
+                    className="w-full rounded-xl border border-graphite/15 bg-white/80 px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
                   />
-                  <div className="flex items-center gap-3">
-                    <label className="text-xs text-slate-text">Delay (seconds):</label>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <label htmlFor="admin-popup-delay" className="text-xs text-slate-text">
+                      Delay (seconds):
+                    </label>
                     <input
+                      id="admin-popup-delay"
                       type="number"
                       min={3}
                       max={120}
@@ -587,12 +708,13 @@ export default function AdminDashboardPage() {
                           },
                         })
                       }
-                      className="w-24 rounded-xl border border-graphite/15 bg-white/80 px-3 py-1.5 font-mono text-xs"
+                      className="w-24 rounded-xl border border-graphite/15 bg-white/80 px-3 py-1.5 font-mono text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
                     />
-                    <label className="ml-auto inline-flex items-center gap-2 text-xs font-medium cursor-pointer">
+                    <label className="sm:ml-auto inline-flex min-h-[40px] items-center gap-2 text-xs font-medium cursor-pointer">
                       <input
                         type="checkbox"
                         checked={draftConfig.starterBundles.enabled}
+                        className="h-4 w-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
                         onChange={(e) =>
                           setDraftConfig({
                             ...draftConfig,
@@ -618,8 +740,9 @@ export default function AdminDashboardPage() {
                       <button
                         key={item.id}
                         type="button"
+                        aria-pressed={!isHidden}
                         onClick={() => togglePortfolioHidden(item.id)}
-                        className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left text-xs transition-colors cursor-pointer ${
+                        className={`flex min-h-[48px] items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left text-xs transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite ${
                           isHidden
                             ? "border-graphite/10 bg-white/30 text-slate-text opacity-65"
                             : "border-white/75 bg-white/80 text-graphite shadow-2xs"

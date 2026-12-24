@@ -33,6 +33,7 @@ import {
 import { BRAND_CONFIG } from "@/data/brand";
 import type { PortfolioItem } from "@/data/portfolio";
 import { PRODUCT_FAMILY_BY_ID, type ProductFamilyId } from "@/data/services";
+import { useStudioRuntime } from "@/components/motion/StudioRuntimeProvider";
 import { trackStudioEvent } from "@/lib/analytics";
 
 interface SpatialConstellationProps {
@@ -119,6 +120,7 @@ export function SpatialConstellation({
   reducedMotion,
   onScopeStation,
 }: SpatialConstellationProps) {
+  const { setScrollLocked } = useStudioRuntime();
   const count = items.length;
   const stepDeg = count > 0 ? 360 / count : 360;
 
@@ -130,6 +132,7 @@ export function SpatialConstellation({
   const [isVideoPlaying, setIsVideoPlaying] = useState(true);
   const [isMuted, setIsMuted] = useState(true);
   const [isInView, setIsInView] = useState(false);
+  const [docHidden, setDocHidden] = useState(false);
   const [expandedItem, setExpandedItem] = useState<PortfolioItem | null>(null);
   const [radiusX, setRadiusX] = useState(390);
   const [radiusZ, setRadiusZ] = useState(175);
@@ -138,6 +141,17 @@ export function SpatialConstellation({
   const orbitRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const modalVideoRef = useRef<HTMLVideoElement | null>(null);
+  const modalDialogRef = useRef<HTMLDivElement | null>(null);
+  const modalCloseBtnRef = useRef<HTMLButtonElement | null>(null);
+  const prevFocusRef = useRef<HTMLElement | null>(null);
+  const expandedItemIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    expandedItemIdRef.current = expandedItem?.id ?? null;
+  }, [expandedItem]);
+  const activeIndexRef = useRef(0);
+  useEffect(() => {
+    activeIndexRef.current = activeIndex;
+  }, [activeIndex]);
   const dragStateRef = useRef<{
     active: boolean;
     startX: number;
@@ -153,8 +167,8 @@ export function SpatialConstellation({
     const updateRadii = () => {
       const w = window.innerWidth;
       if (w < 640) {
-        setRadiusX(148);
-        setRadiusZ(72);
+        setRadiusX(112);
+        setRadiusZ(62);
       } else if (w < 1024) {
         setRadiusX(270);
         setRadiusZ(125);
@@ -166,6 +180,14 @@ export function SpatialConstellation({
     updateRadii();
     window.addEventListener("resize", updateRadii, { passive: true });
     return () => window.removeEventListener("resize", updateRadii);
+  }, []);
+
+  // Track hidden browser tab so videos and auto-orbit pause in background
+  useEffect(() => {
+    const handleVisibility = () => setDocHidden(document.hidden);
+    handleVisibility();
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => document.removeEventListener("visibilitychange", handleVisibility);
   }, []);
 
   // Track section visibility so videos & optional auto-orbit pause offscreen
@@ -180,41 +202,99 @@ export function SpatialConstellation({
     return () => observer.disconnect();
   }, []);
 
-  // Optional gentle auto-orbit (paused on drag, reduced motion, modal open, or offscreen)
+  // Optional gentle auto-orbit (paused on drag, reduced motion, modal open, hidden tab, or offscreen)
   useEffect(() => {
-    if (!isAutoOrbit || reducedMotion || isDragging || !isInView || expandedItem || count <= 1) {
+    if (
+      !isAutoOrbit ||
+      reducedMotion ||
+      isDragging ||
+      !isInView ||
+      docHidden ||
+      expandedItem ||
+      count <= 1
+    ) {
       return;
     }
     const id = window.setInterval(() => {
-      setActiveIndex((prev) => {
-        const next = (prev + 1) % count;
-        setAngleDeg((a) => a - stepDeg);
-        return next;
-      });
+      const next = (activeIndexRef.current + 1) % count;
+      activeIndexRef.current = next;
+      setActiveIndex(next);
+      setAngleDeg((a) => a - stepDeg);
     }, 4200);
     return () => window.clearInterval(id);
-  }, [count, expandedItem, isAutoOrbit, isDragging, isInView, reducedMotion, stepDeg]);
+  }, [count, docHidden, expandedItem, isAutoOrbit, isDragging, isInView, reducedMotion, stepDeg]);
 
-  // Play inline active video only while in view and not paused/expanded
+  // Play inline active video only while in view, tab visible, and not paused/expanded
   useEffect(() => {
     const vid = videoRef.current;
     if (!vid || !activeItem || activeItem.mediaType !== "video") return;
-    if (!reducedMotion && isInView && isVideoPlaying && !expandedItem) {
+    if (!reducedMotion && isInView && !docHidden && isVideoPlaying && !expandedItem) {
       vid.play().catch(() => {});
     } else {
       vid.pause();
     }
-  }, [activeItem, expandedItem, isInView, isVideoPlaying, reducedMotion]);
+  }, [activeItem, docHidden, expandedItem, isInView, isVideoPlaying, reducedMotion]);
 
-  // Close lightbox on Escape
+  const isLightboxOpen = Boolean(expandedItem);
+
+  // Lightbox lifecycle (scroll lock, focus move/restore, Tab focus trap) keyed on open state only
   useEffect(() => {
-    if (!expandedItem) return;
+    if (!isLightboxOpen) return;
+    prevFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setScrollLocked(true);
+    const focusTimer = window.setTimeout(() => {
+      modalCloseBtnRef.current?.focus();
+    }, 20);
+    const onTrap = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Tab" || !modalDialogRef.current) return;
+      const focusables = Array.from(
+        modalDialogRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), video[controls], [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => el.offsetParent !== null);
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener("keydown", onTrap);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener("keydown", onTrap);
+      setScrollLocked(false);
+      if (prevFocusRef.current && document.contains(prevFocusRef.current)) {
+        prevFocusRef.current.focus();
+      }
+      prevFocusRef.current = null;
+    };
+  }, [isLightboxOpen, setScrollLocked]);
+
+  // Lightbox Escape & ArrowLeft/ArrowRight navigation (never tears down scroll lock/focus)
+  useEffect(() => {
+    if (!isLightboxOpen) return;
     const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key === "Escape") setExpandedItem(null);
+      if (e.key === "Escape") {
+        setExpandedItem(null);
+      } else if (e.key === "ArrowRight" && count > 1) {
+        const curIdx = items.findIndex((entry) => entry.id === expandedItemIdRef.current);
+        const nextIdx = (curIdx + 1) % count;
+        setExpandedItem(items[nextIdx] ?? null);
+      } else if (e.key === "ArrowLeft" && count > 1) {
+        const curIdx = items.findIndex((entry) => entry.id === expandedItemIdRef.current);
+        const prevIdx = (curIdx - 1 + count) % count;
+        setExpandedItem(items[prevIdx] ?? null);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [expandedItem]);
+  }, [count, isLightboxOpen, items]);
 
   // Rotate shortest angular path to bring target index directly to front (0 deg)
   const focusIndex = useCallback(
@@ -508,7 +588,7 @@ export function SpatialConstellation({
                       ? "none"
                       : "transform 680ms cubic-bezier(0.16, 1, 0.3, 1), opacity 500ms ease, box-shadow 300ms ease",
                   }}
-                  className={`group absolute w-[148px] sm:w-[186px] rounded-2xl border p-1.5 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite will-change-transform ${
+                  className={`group absolute w-[124px] sm:w-[186px] rounded-2xl border p-1.5 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite ${
                     isFront
                       ? "border-solar bg-pearl shadow-[0_22px_48px_-14px_rgba(17,19,24,0.34)] ring-2 ring-solar/35"
                       : "border-white/75 bg-white/85 shadow-[0_12px_28px_-14px_rgba(17,19,24,0.22)] hover:border-graphite/30"
@@ -571,14 +651,18 @@ export function SpatialConstellation({
                     <>
                       <video
                         ref={videoRef}
-                        src={activeItem.videoSrc}
                         poster={activeItem.poster}
                         muted={isMuted}
                         loop
                         playsInline
                         preload="metadata"
                         className="h-full w-full object-cover"
-                      />
+                      >
+                        <source src={activeItem.videoSrc} type="video/mp4" />
+                        {activeItem.fallbackVideoSrc ? (
+                          <source src={activeItem.fallbackVideoSrc} type="video/mp4" />
+                        ) : null}
+                      </video>
                       <div className="absolute bottom-3 right-3 z-20 flex items-center gap-1.5">
                         <button
                           type="button"
@@ -613,7 +697,6 @@ export function SpatialConstellation({
                       alt={activeItem.title}
                       fill
                       sizes="(max-width: 1024px) 95vw, 52vw"
-                      priority={safeActive === 0}
                       className={
                         isLogoItem(activeItem)
                           ? "object-contain bg-white p-8 sm:p-12"
@@ -767,6 +850,7 @@ export function SpatialConstellation({
             className="fixed inset-0 z-[95] flex items-center justify-center bg-graphite/65 p-4 sm:p-6 backdrop-blur-sm"
           >
             <motion.div
+              ref={modalDialogRef}
               initial={reducedMotion ? false : { opacity: 0, scale: 0.94, y: 16 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={reducedMotion ? undefined : { opacity: 0, scale: 0.96, y: 12 }}
@@ -775,30 +859,36 @@ export function SpatialConstellation({
               className="relative w-full max-w-4xl overflow-hidden rounded-3xl border border-white/70 bg-pearl shadow-2xl"
             >
               <button
+                ref={modalCloseBtnRef}
                 type="button"
                 onClick={() => setExpandedItem(null)}
                 aria-label="Close expanded preview"
-                className="absolute right-3 top-3 z-20 inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/70 bg-pearl/92 text-graphite shadow-md hover:bg-graphite hover:text-pearl cursor-pointer"
+                className="absolute right-3 top-3 z-20 inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/70 bg-pearl/92 text-graphite shadow-md hover:bg-graphite hover:text-pearl cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
               <div className="relative aspect-[16/10] w-full bg-graphite/8">
                 {expandedItem.mediaType === "video" ? (
                   <video
+                    key={expandedItem.id}
                     ref={modalVideoRef}
-                    src={expandedItem.videoSrc}
                     poster={expandedItem.poster}
                     controls
                     autoPlay={!reducedMotion}
                     playsInline
                     className="h-full w-full object-contain bg-graphite"
-                  />
+                  >
+                    <source src={expandedItem.videoSrc} type="video/mp4" />
+                    {expandedItem.fallbackVideoSrc ? (
+                      <source src={expandedItem.fallbackVideoSrc} type="video/mp4" />
+                    ) : null}
+                  </video>
                 ) : (
                   <Image
                     src={expandedItem.imageSrc ?? "/media/fulllogo-with-bg.webp"}
                     alt={expandedItem.title}
                     fill
-                    sizes="95vw"
+                    sizes="(max-width: 1024px) 95vw, 896px"
                     className={
                       isLogoItem(expandedItem)
                         ? "object-contain bg-white p-10"

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Cookie, ShieldCheck, X } from "lucide-react";
 
@@ -52,7 +52,7 @@ export function openCookiePreferences() {
 }
 
 export function CookiePreferencesButton({
-  className = "hover:text-graphite transition-colors cursor-pointer",
+  className = "inline-flex min-h-[40px] items-center rounded-lg hover:text-graphite transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite",
 }: {
   className?: string;
 }) {
@@ -119,6 +119,9 @@ export function CookieConsent() {
     getServerConsentSnapshot,
   );
   const parsed = parseSnapshot(rawSnapshot);
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const prevActiveRef = useRef<HTMLElement | null>(null);
+  const isForceOpen = Boolean(parsed?.forceOpen);
 
   // Sync saved analytics consent with gtag on initial mount when already accepted
   useEffect(() => {
@@ -127,6 +130,31 @@ export function CookieConsent() {
       applyGtagConsent(stored);
     }
   }, []);
+
+  // Support Escape dismissal and focus return when manually reopened
+  useEffect(() => {
+    if (!isForceOpen) return;
+    prevActiveRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const timer = window.setTimeout(() => {
+      closeBtnRef.current?.focus();
+    }, 20);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        forceOpenModal = false;
+        emitConsentChange();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("keydown", onKeyDown);
+      if (prevActiveRef.current && document.contains(prevActiveRef.current)) {
+        prevActiveRef.current.focus();
+      }
+      prevActiveRef.current = null;
+    };
+  }, [isForceOpen]);
 
   if (!parsed) return null;
 
@@ -153,7 +181,6 @@ export function CookieConsent() {
     <aside
       role="dialog"
       aria-label="Cookie and analytics preferences"
-      aria-live="polite"
       className="fixed bottom-4 left-4 right-4 sm:right-auto sm:left-5 z-[95] sm:w-full sm:max-w-[400px] rounded-2xl border border-graphite/15 bg-pearl/95 p-4 sm:p-5 shadow-[0_24px_60px_rgba(24,25,27,0.18)] backdrop-blur-xl prismatic-border"
     >
       <div className="flex items-start justify-between gap-3">
@@ -184,14 +211,14 @@ export function CookieConsent() {
               phone numbers, or advertising tracking).{" "}
               <Link
                 href="/privacy-policy"
-                className="font-medium text-graphite underline decoration-graphite/30 hover:text-solar"
+                className="rounded-sm font-medium text-graphite underline decoration-graphite/30 hover:text-amber-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
               >
                 Privacy Policy
               </Link>{" "}
               &middot;{" "}
               <Link
                 href="/terms"
-                className="font-medium text-graphite underline decoration-graphite/30 hover:text-solar"
+                className="rounded-sm font-medium text-graphite underline decoration-graphite/30 hover:text-amber-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
               >
                 Terms of Service
               </Link>
@@ -202,6 +229,7 @@ export function CookieConsent() {
 
         {parsed.choice !== null ? (
           <button
+            ref={closeBtnRef}
             type="button"
             onClick={dismissPreferences}
             aria-label="Close cookie preferences"

@@ -40,6 +40,7 @@ export function computePedestalLocalPose(
   t: number,
   pointerX: number,
   pointerY: number,
+  out?: PedestalLocalPose,
 ): PedestalLocalPose {
   const theta = index * STEP_ANGLE;
   const worldAngle = theta + turntableRotY;
@@ -60,22 +61,29 @@ export function computePedestalLocalPose(
   const floatY = Math.sin(t * 1.15 + index * 0.9) * (0.015 + 0.03 * focus);
   const liftY = THREE.MathUtils.lerp(-0.14, 0.22, focus) + floatY;
 
-  const position = new THREE.Vector3(
-    radialR * Math.sin(theta),
-    liftY,
-    radialR * Math.cos(theta),
-  );
+  const px = radialR * Math.sin(theta);
+  const pz = radialR * Math.cos(theta);
 
   const idleYaw = Math.sin(t * 0.45 + index * 1.1) * 0.07 * focus;
   const sideTurn = -delta * 0.14 * (1 - focus);
-  const euler = new THREE.Euler(
-    0.03 - pointerY * 0.14 * focus,
-    -turntableRotY + sideTurn + pointerX * 0.28 * focus + idleYaw,
-    pointerX * -0.03 * focus,
-    "XYZ",
-  );
+  const rx = 0.03 - pointerY * 0.14 * focus;
+  const ry = -turntableRotY + sideTurn + pointerX * 0.28 * focus + idleYaw;
+  const rz = pointerX * -0.03 * focus;
 
-  return { position, euler, scale, focus };
+  if (out) {
+    out.position.set(px, liftY, pz);
+    out.euler.set(rx, ry, rz, "XYZ");
+    out.scale = scale;
+    out.focus = focus;
+    return out;
+  }
+
+  return {
+    position: new THREE.Vector3(px, liftY, pz),
+    euler: new THREE.Euler(rx, ry, rz, "XYZ"),
+    scale,
+    focus,
+  };
 }
 
 /**
@@ -248,6 +256,7 @@ export function ShowroomTurntable({
   const orbitalDiskMatRef = useRef<THREE.MeshBasicMaterial>(null);
   const orbitalHaloMatRef = useRef<THREE.MeshBasicMaterial>(null);
   const stageShadowMatRef = useRef<THREE.MeshBasicMaterial>(null);
+  const scratchPoseRef = useRef<PedestalLocalPose | null>(null);
   const pedestalRefs = useRef<(THREE.Group | null)[]>([
     null,
     null,
@@ -362,6 +371,15 @@ export function ShowroomTurntable({
 
     let nfcFocus = 0;
 
+    if (!scratchPoseRef.current) {
+      scratchPoseRef.current = {
+        position: new THREE.Vector3(),
+        euler: new THREE.Euler(),
+        scale: 1,
+        focus: 0,
+      };
+    }
+
     for (let i = 0; i < PEDESTAL_COUNT; i++) {
       const group = pedestalRefs.current[i];
       if (!group) continue;
@@ -373,6 +391,7 @@ export function ShowroomTurntable({
         t,
         pointerX,
         pointerY,
+        scratchPoseRef.current,
       );
 
       if (i === 1) {
