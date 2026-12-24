@@ -44,3 +44,9 @@ Design system reference for AI coding agents and contributors working on `suryaj
 - Prefer `.webp`/`.avif` for images and keep unreferenced media/starter SVGs out of `public/`.
 - Keep fallback PNGs/JPGs only when explicitly referenced (`sjlogo.png` fallback, `og-image.png`, `samplelogo2-poster.jpg`).
 - Target fast mobile loads on Indian 4G networks.
+
+## 8. Portfolio Spatial Suite (DevPod Hybrid H4 × H2)
+- Default view: **`SpatialConstellation.tsx`** — draggable 3D elliptical orbit ring over a perspective drafting-grid floor synced with a floating glass inspector plinth & lightbox.
+- Alternate modes inside `VideoGrid.tsx`: **`Spatial Shelf`** (`SpatialExhibition.tsx`), **`Depth Wall`** (`SpatialVaultWall.tsx`), **`Rotary Stage`** (`RotaryPortfolioDeck.tsx`), and **`All Grid`**.
+- GPU rule: zero extra WebGL contexts and zero `blur-3xl` inside `preserve-3d`; use CSS transforms + feathered radial washes only.
+

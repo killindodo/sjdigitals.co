@@ -39,6 +39,8 @@ import { ScrollReveal } from "@/components/motion/ScrollReveal";
 import { RotaryPortfolioDeck } from "@/components/portfolio/RotaryPortfolioDeck";
 import { SpatialReelStage } from "@/components/portfolio/SpatialReelStage";
 import { SpatialVaultWall } from "@/components/portfolio/SpatialVaultWall";
+import { SpatialExhibition } from "@/components/portfolio/SpatialExhibition";
+import { SpatialConstellation } from "@/components/portfolio/SpatialConstellation";
 
 export type PortfolioFilterKey =
   | "all"
@@ -840,7 +842,9 @@ export function VideoGrid({ onSelectStation }: VideoGridProps = {}) {
     [config.hiddenPortfolioIds],
   );
   const [activeFilter, setActiveFilter] = useState<PortfolioFilterKey>("all");
-  const [showcaseMode, setShowcaseMode] = useState<"rotary" | "vault" | "grid">("rotary");
+  const [showcaseMode, setShowcaseMode] = useState<
+    "constellation" | "exhibition" | "rotary" | "vault" | "grid"
+  >("constellation");
 
   useEffect(() => {
     const target = sectionRef.current;
@@ -936,6 +940,11 @@ export function VideoGrid({ onSelectStation }: VideoGridProps = {}) {
     [filteredLiveWebsites, filteredOtherShowcase],
   );
 
+  const allFilteredItems = useMemo(
+    () => [...filteredLiveWebsites, ...filteredVideos, ...filteredOtherShowcase],
+    [filteredLiveWebsites, filteredVideos, filteredOtherShowcase],
+  );
+
   const liveWebGridClassName = getBalancedGridClassName(filteredLiveWebsites.length);
   const isSingleImageBanner =
     filteredOtherShowcase.length === 1 &&
@@ -984,44 +993,100 @@ export function VideoGrid({ onSelectStation }: VideoGridProps = {}) {
           </div>
         </ScrollReveal>
 
-        {/* Plain-English Category Filter Bar (min-h-[44px] touch targets, zero emojis) */}
-        <div
-          role="group"
-          aria-label="Filter portfolio work by category"
-          className="mb-8 flex flex-wrap items-center gap-2.5"
-        >
-          {PORTFOLIO_FILTERS.map((filter) => {
-            const isActive = activeFilter === filter.key;
-            return (
-              <button
-                key={filter.key}
-                type="button"
-                aria-pressed={isActive}
-                onClick={() => setActiveFilter(filter.key)}
-                className={`soft-pill-btn prismatic-border-hover inline-flex min-h-[44px] items-center gap-2 border px-4 py-2 text-sm font-medium cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite ${
-                  isActive
-                    ? "border-graphite bg-graphite text-pearl shadow-sm"
-                    : "glass-surface text-graphite hover:bg-white/65"
-                }`}
-              >
-                {renderFilterIcon(filter.key, isActive)}
-                <span>{filter.label}</span>
-                <span
-                  className={`rounded-md px-1.5 py-0.5 font-mono text-[11px] ${
+        {/* Plain-English Category Filter Bar + View Switcher */}
+        <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div
+            role="group"
+            aria-label="Filter portfolio work by category"
+            className="flex flex-wrap items-center gap-2.5"
+          >
+            {PORTFOLIO_FILTERS.map((filter) => {
+              const isActive = activeFilter === filter.key;
+              return (
+                <button
+                  key={filter.key}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => setActiveFilter(filter.key)}
+                  className={`soft-pill-btn prismatic-border-hover inline-flex min-h-[44px] items-center gap-2 border px-4 py-2 text-sm font-medium cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite ${
                     isActive
-                      ? "bg-pearl/15 text-pearl"
-                      : "bg-graphite/[0.06] text-slate-text"
+                      ? "border-graphite bg-graphite text-pearl shadow-sm"
+                      : "glass-surface text-graphite hover:bg-white/65"
                   }`}
                 >
-                  {filterCounts[filter.key]}
-                </span>
+                  {renderFilterIcon(filter.key, isActive)}
+                  <span>{filter.label}</span>
+                  <span
+                    className={`rounded-md px-1.5 py-0.5 font-mono text-[11px] ${
+                      isActive
+                        ? "bg-pearl/15 text-pearl"
+                        : "bg-graphite/[0.06] text-slate-text"
+                    }`}
+                  >
+                    {filterCounts[filter.key]}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div
+            role="group"
+            aria-label="Showcase layout mode"
+            className="glass-surface inline-flex self-start items-center gap-1 rounded-xl p-1 shadow-2xs overflow-x-auto max-w-full"
+          >
+            {(
+              [
+                ["constellation", "Constellation"],
+                ["exhibition", "Spatial Shelf"],
+                ["vault", "Depth Wall"],
+                ["rotary", "Rotary Stage"],
+                ["grid", "All Grid"],
+              ] as const
+            ).map(([mode, label]) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={showcaseMode === mode}
+                onClick={() => setShowcaseMode(mode)}
+                className={`min-h-[36px] shrink-0 whitespace-nowrap rounded-lg px-3 py-1 font-mono text-[11px] uppercase tracking-[0.08em] transition-colors cursor-pointer ${
+                  showcaseMode === mode
+                    ? "bg-graphite text-pearl"
+                    : "text-slate-text hover:text-graphite"
+                }`}
+              >
+                {label}
               </button>
-            );
-          })}
+            ))}
+          </div>
         </div>
 
-        {/* Motion Master Video Cards */}
-        {filteredVideos.length > 0 ? (
+        {showcaseMode === "constellation" && allFilteredItems.length > 0 ? (
+          <ScrollReveal delay={0.04} className="mb-10">
+            <SpatialConstellation
+              key={`constellation-${activeFilter}`}
+              items={allFilteredItems}
+              reducedMotion={reducedMotion}
+              onScopeStation={handleScopeStation}
+            />
+          </ScrollReveal>
+        ) : null}
+
+        {showcaseMode === "exhibition" && allFilteredItems.length > 0 ? (
+          <ScrollReveal delay={0.04} className="mb-10">
+            <SpatialExhibition
+              key={`exhibition-${activeFilter}`}
+              items={allFilteredItems}
+              reducedMotion={reducedMotion}
+              onScopeStation={handleScopeStation}
+            />
+          </ScrollReveal>
+        ) : null}
+
+        {/* Motion Master Video Cards (shown in alternate views; unified inside Constellation & Spatial Shelf) */}
+        {showcaseMode !== "constellation" &&
+        showcaseMode !== "exhibition" &&
+        filteredVideos.length > 0 ? (
           <ScrollReveal delay={0.05} className="mb-10">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <p className="font-mono text-xs uppercase tracking-[0.16em] text-slate-text">
@@ -1050,55 +1115,15 @@ export function VideoGrid({ onSelectStation }: VideoGridProps = {}) {
           </ScrollReveal>
         ) : null}
 
-        {/* Interactive Rotary Client Showcase, Spatial Depth Wall & Grid Toggle */}
-        {rotaryShowcaseItems.length > 0 ? (
+        {/* Alternate Views: Rotary Stage, Depth Wall & Grid */}
+        {showcaseMode !== "constellation" &&
+        showcaseMode !== "exhibition" &&
+        rotaryShowcaseItems.length > 0 ? (
           <ScrollReveal delay={0.08} className="mb-10">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <p className="font-mono text-xs uppercase tracking-[0.16em] text-slate-text">
                 Live Client Websites &amp; Brand Showcase
               </p>
-              <div
-                role="group"
-                aria-label="Showcase layout mode"
-                className="glass-surface inline-flex items-center gap-1 rounded-xl p-1 shadow-2xs"
-              >
-                <button
-                  type="button"
-                  aria-pressed={showcaseMode === "rotary"}
-                  onClick={() => setShowcaseMode("rotary")}
-                  className={`min-h-[36px] rounded-lg px-3 py-1 font-mono text-[11px] uppercase tracking-[0.1em] transition-colors cursor-pointer ${
-                    showcaseMode === "rotary"
-                      ? "bg-graphite text-pearl"
-                      : "text-slate-text hover:text-graphite"
-                  }`}
-                >
-                  Rotary Stage
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={showcaseMode === "vault"}
-                  onClick={() => setShowcaseMode("vault")}
-                  className={`min-h-[36px] rounded-lg px-3 py-1 font-mono text-[11px] uppercase tracking-[0.1em] transition-colors cursor-pointer ${
-                    showcaseMode === "vault"
-                      ? "bg-graphite text-pearl"
-                      : "text-slate-text hover:text-graphite"
-                  }`}
-                >
-                  Depth Wall
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={showcaseMode === "grid"}
-                  onClick={() => setShowcaseMode("grid")}
-                  className={`min-h-[36px] rounded-lg px-3 py-1 font-mono text-[11px] uppercase tracking-[0.1em] transition-colors cursor-pointer ${
-                    showcaseMode === "grid"
-                      ? "bg-graphite text-pearl"
-                      : "text-slate-text hover:text-graphite"
-                  }`}
-                >
-                  All Grid
-                </button>
-              </div>
             </div>
 
             {showcaseMode === "rotary" ? (
