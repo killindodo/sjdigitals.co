@@ -41,14 +41,14 @@ export function ScrollAtmosphere() {
       >
         <motion.div
           style={reducedMotion ? undefined : { y: cyanParallaxY }}
-          className={`absolute -top-24 -left-24 h-[52vh] w-[52vw] rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.28)_0%,rgba(56,189,248,0)_68%)] blur-3xl ${
+          className={`absolute -top-24 -left-24 h-[52vh] w-[52vw] rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.28)_0%,rgba(56,189,248,0)_68%)] will-change-transform ${
             reducedMotion ? "" : "animate-aurora-a"
           }`}
         />
 
         <motion.div
           style={reducedMotion ? undefined : { y: amberParallaxY }}
-          className={`absolute -bottom-24 -right-24 h-[55vh] w-[55vw] rounded-full bg-[radial-gradient(circle,rgba(245,158,11,0.24)_0%,rgba(245,158,11,0)_68%)] blur-3xl ${
+          className={`absolute -bottom-24 -right-24 h-[55vh] w-[55vw] rounded-full bg-[radial-gradient(circle,rgba(245,158,11,0.24)_0%,rgba(245,158,11,0)_68%)] will-change-transform ${
             reducedMotion ? "" : "animate-aurora-b"
           }`}
         />
@@ -57,10 +57,10 @@ export function ScrollAtmosphere() {
         <motion.div
           style={
             reducedMotion
-              ? { opacity: 0.3 }
+              ? { opacity: 0.25 }
               : { rotate: ribbonRotate, opacity: ribbonOpacity }
           }
-          className="absolute top-[22%] left-[-15%] h-[220px] w-[130%] bg-gradient-to-r from-transparent via-white/35 to-transparent blur-2xl"
+          className="absolute top-[22%] left-[-15%] h-[220px] w-[130%] bg-gradient-to-r from-transparent via-white/28 to-transparent will-change-transform"
         />
       </div>
     </>

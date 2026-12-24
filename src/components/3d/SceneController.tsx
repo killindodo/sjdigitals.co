@@ -255,12 +255,12 @@ export function SceneController() {
 
   return (
     <group>
-      {/* Hero Interactive NFC Card — seamlessly flies into Showroom Pedestal #2 */}
+      {/* Hero Interactive NFC Card — flies into Showroom Pedestal #2 */}
       <group ref={heroGroupRef} visible>
         <NfcCard waveStrengthRef={heroWaveStrengthRef} />
       </group>
 
-      {/* Hero-only floor shadow so Showroom Spec Plate stays spotless */}
+      {/* Hero-only floor shadow baked once (frames=1) so it doesn't run dual blur passes every frame */}
       <group ref={heroShadowRef} visible>
         <ContactShadows
           position={[0, -1.65, 0]}
@@ -268,8 +268,8 @@ export function SceneController() {
           scale={11}
           blur={2.4}
           far={4.5}
-          frames={isGpuPaused ? 0 : undefined}
-          resolution={256}
+          frames={isGpuPaused ? 0 : 1}
+          resolution={128}
           color="#111318"
         />
       </group>

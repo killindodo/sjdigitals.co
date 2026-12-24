@@ -91,7 +91,7 @@ export function StudioCanvas() {
         }`}
       >
         <Canvas
-          dpr={[1, 2]}
+          dpr={[1, 1.5]}
           frameloop={isGpuPaused ? "never" : "always"}
           camera={{ position: [0, 0.15, 6.2], fov: 38, near: 0.1, far: 50 }}
           gl={{
@@ -115,7 +115,7 @@ export function StudioCanvas() {
           }}
         >
           {/* Offline-safe procedural studio lighting (ZERO external HDRI CDN) */}
-          <Environment resolution={256} frames={1}>
+          <Environment resolution={128} frames={1}>
             {/* Overhead Pearl Softbox */}
             <Lightformer
               form="rect"

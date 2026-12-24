@@ -75,10 +75,25 @@ export function CustomCursor() {
     };
 
     const tick = () => {
-      ringX += (targetX - ringX) * 0.22;
-      ringY += (targetY - ringY) * 0.22;
+      const dx = targetX - ringX;
+      const dy = targetY - ringY;
+      ringX += dx * 0.22;
+      ringY += dy * 0.22;
       applyVisualState();
-      rafId = window.requestAnimationFrame(tick);
+      if (Math.abs(dx) > 0.15 || Math.abs(dy) > 0.15) {
+        rafId = window.requestAnimationFrame(tick);
+      } else {
+        ringX = targetX;
+        ringY = targetY;
+        applyVisualState();
+        rafId = 0;
+      }
+    };
+
+    const ensureLoop = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(tick);
+      }
     };
 
     const handlePointerMove = (event: PointerEvent) => {
@@ -93,20 +108,24 @@ export function CustomCursor() {
       const hit = (event.target as Element | null)?.closest(INTERACTIVE_SELECTOR);
       isHovering = Boolean(hit);
       activeLabel = hit?.getAttribute("data-cursor-label") ?? "";
+      ensureLoop();
     };
 
     const handlePointerDown = () => {
       isPressed = true;
+      ensureLoop();
     };
 
     const handlePointerUp = () => {
       isPressed = false;
+      ensureLoop();
     };
 
     const handleMouseLeave = () => {
       isVisible = false;
       isHovering = false;
       activeLabel = "";
+      applyVisualState();
     };
 
     window.addEventListener("pointermove", handlePointerMove, { passive: true });
@@ -114,10 +133,8 @@ export function CustomCursor() {
     window.addEventListener("pointerup", handlePointerUp, { passive: true });
     document.addEventListener("mouseleave", handleMouseLeave);
 
-    rafId = window.requestAnimationFrame(tick);
-
     return () => {
-      window.cancelAnimationFrame(rafId);
+      if (rafId) window.cancelAnimationFrame(rafId);
       window.removeEventListener("pointermove", handlePointerMove);
       window.removeEventListener("pointerdown", handlePointerDown);
       window.removeEventListener("pointerup", handlePointerUp);
@@ -132,11 +149,11 @@ export function CustomCursor() {
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 z-[100] overflow-hidden select-none"
     >
-      {/* Trailing Frosted Prismatic Halo Reticle */}
+      {/* Trailing Prismatic Halo Reticle (no per-frame backdrop blur for crisp 60 FPS) */}
       <div
         ref={ringRef}
         data-active="false"
-        className="fixed top-0 left-0 flex h-9 w-9 items-center justify-center rounded-full border border-graphite/25 bg-white/10 backdrop-blur-[2px] transition-[border-color,background-color,box-shadow,opacity] duration-200 will-change-transform data-[active=true]:border-amber-500/80 data-[active=true]:bg-amber-400/12 data-[active=true]:shadow-[0_0_24px_rgba(245,158,11,0.34),0_0_14px_rgba(168,85,247,0.22)]"
+        className="fixed top-0 left-0 flex h-9 w-9 items-center justify-center rounded-full border border-graphite/25 bg-white/18 transition-[border-color,background-color,box-shadow,opacity] duration-200 will-change-transform data-[active=true]:border-amber-500/80 data-[active=true]:bg-amber-400/12 data-[active=true]:shadow-[0_0_24px_rgba(245,158,11,0.34),0_0_14px_rgba(168,85,247,0.22)]"
         style={{ opacity: 0 }}
       >
         <span
