@@ -34,6 +34,40 @@ export function verifyAdminPasscode(candidate: string): boolean {
   return crypto.timingSafeEqual(sha256Buffer(candidate), sha256Buffer(expected));
 }
 
+/**
+ * Generates a salted scrypt hash suitable for storing in Postgres/SQLite.
+ * Format: scrypt:<saltHex>:<derivedHex>
+ */
+export function hashAdminPasscode(plain: string): string {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const derived = crypto.scryptSync(plain, salt, 64).toString("hex");
+  return `scrypt:${salt}:${derived}`;
+}
+
+export function verifyHashedPasscode(candidate: string, storedHash: string): boolean {
+  if (!candidate || !storedHash) return false;
+  const parts = storedHash.split(":");
+  if (parts.length !== 3 || parts[0] !== "scrypt") return false;
+  const [, salt, hex] = parts;
+  if (!salt || !hex) return false;
+  try {
+    const derived = crypto.scryptSync(candidate, salt, 64);
+    const expected = Buffer.from(hex, "hex");
+    if (derived.length !== expected.length) return false;
+    return crypto.timingSafeEqual(derived, expected);
+  } catch {
+    return false;
+  }
+}
+
+export function verifyPasscodeAgainstSource(
+  candidate: string,
+  storedHash: string | null | undefined,
+): boolean {
+  if (storedHash) return verifyHashedPasscode(candidate, storedHash);
+  return verifyAdminPasscode(candidate);
+}
+
 export function createAdminSessionToken(nowSec = Math.floor(Date.now() / 1000)): string | null {
   const secret = getSigningSecret();
   if (!secret) return null;

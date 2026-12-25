@@ -159,7 +159,7 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  insertLead({
+  await insertLead({
     id: delivery.id,
     name: validation.data.name,
     phone: validation.data.phone,

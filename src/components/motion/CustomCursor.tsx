@@ -154,7 +154,7 @@ export function CustomCursor() {
         ref={ringRef}
         data-active="false"
         className="fixed top-0 left-0 flex h-9 w-9 items-center justify-center rounded-full border border-graphite/25 bg-white/18 transition-[border-color,background-color,box-shadow,opacity] duration-200 will-change-transform data-[active=true]:border-amber-500/80 data-[active=true]:bg-amber-400/12 data-[active=true]:shadow-[0_0_24px_rgba(245,158,11,0.34),0_0_14px_rgba(168,85,247,0.22)]"
-        style={{ opacity: 0 }}
+        style={{ opacity: 0, transform: "translate3d(-120px, -120px, 0)" }}
       >
         <span
           ref={labelRef}
@@ -166,7 +166,7 @@ export function CustomCursor() {
       <div
         ref={dotRef}
         className="fixed top-0 left-0 h-2 w-2 rounded-full bg-gradient-to-br from-[#F59E0B] via-[#A855F7] to-[#38BDF8] shadow-[0_0_10px_rgba(217,119,6,0.65)] transition-opacity duration-150 will-change-transform"
-        style={{ opacity: 0 }}
+        style={{ opacity: 0, transform: "translate3d(-120px, -120px, 0)" }}
       />
     </div>
   );

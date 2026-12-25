@@ -42,7 +42,7 @@ export async function PATCH(
     );
   }
 
-  const updated = updateLeadStatus(id, parsed.data.status);
+  const updated = await updateLeadStatus(id, parsed.data.status);
   if (!updated) {
     return NextResponse.json(
       { ok: false, error: "Lead not found." },
@@ -82,7 +82,7 @@ export async function DELETE(
     );
   }
 
-  const removed = deleteLead(id);
+  const removed = await deleteLead(id);
   if (!removed) {
     return NextResponse.json(
       { ok: false, error: "Lead not found." },

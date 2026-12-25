@@ -116,7 +116,7 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  const lead = insertLead({
+  const lead = await insertLead({
     name: parsed.data.name,
     phone: parsed.data.phone,
     interest: parsed.data.interest ?? "Quick Website Follow-Up Callback",

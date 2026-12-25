@@ -21,6 +21,7 @@ export function ScrollShowcase() {
   const lastChapterRef = useRef(0);
 
   const [activeChapterIndex, setActiveChapterIndex] = useState(0);
+  const [scrollDirection, setScrollDirection] = useState(1);
 
   const {
     scrollStateRef,
@@ -47,6 +48,7 @@ export function ScrollShowcase() {
 
       const syncDiscreteChapter = (nextIndex: number) => {
         if (nextIndex !== lastChapterRef.current) {
+          setScrollDirection(nextIndex > lastChapterRef.current ? 1 : -1);
           lastChapterRef.current = nextIndex;
           setActiveChapterIndex(nextIndex);
         }
@@ -96,8 +98,10 @@ export function ScrollShowcase() {
             const nextChapter = Math.min(MAX_INDEX, Math.round(floatIndex));
 
             const state = scrollStateRef.current;
-            state.showcaseWeight = 1;
-            state.postShowcaseWeight = 0;
+            if (p < 0.995) {
+              state.showcaseWeight = 1;
+              state.postShowcaseWeight = 0;
+            }
             state.chapterFloat = floatIndex;
             state.activeChapter = nextChapter;
             state.chapterProgress = p;
@@ -131,6 +135,7 @@ export function ScrollShowcase() {
           scrub: true,
           onUpdate: (self) => {
             const p = Math.max(0, Math.min(1, self.progress));
+            if (p <= 0) return;
             scrollStateRef.current.postShowcaseWeight = p;
             scrollStateRef.current.showcaseWeight = 1 - p;
           },
@@ -173,6 +178,7 @@ export function ScrollShowcase() {
       const clampedIndex = Math.max(0, Math.min(MAX_INDEX, targetIndex));
 
       if (reducedMotion) {
+        setScrollDirection(clampedIndex >= lastChapterRef.current ? 1 : -1);
         lastChapterRef.current = clampedIndex;
         setActiveChapterIndex(clampedIndex);
         return;
@@ -248,6 +254,7 @@ export function ScrollShowcase() {
           <SpecHud
             chapters={SHOWCASE_CHAPTERS}
             activeIndex={activeChapterIndex}
+            direction={scrollDirection}
             reducedMotion={true}
             onSelectChapter={handleSelectChapter}
             onExploreService={handleExploreService}
@@ -276,6 +283,7 @@ export function ScrollShowcase() {
           <SpecHud
             chapters={SHOWCASE_CHAPTERS}
             activeIndex={activeChapterIndex}
+            direction={scrollDirection}
             reducedMotion={false}
             onSelectChapter={handleSelectChapter}
             onExploreService={handleExploreService}

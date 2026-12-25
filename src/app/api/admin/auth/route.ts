@@ -6,9 +6,10 @@ import {
   createAdminSessionToken,
   isAdminConfigured,
   isRequestAdminAuthorized,
-  verifyAdminPasscode,
+  verifyPasscodeAgainstSource,
 } from "@/lib/adminAuth";
 import { createRateLimiter, extractClientIp } from "@/lib/rateLimit";
+import { getAdminPasswordHash } from "@/lib/studioDb";
 
 const adminAuthRateLimiter = createRateLimiter({
   maxRequests: 6,
@@ -27,18 +28,21 @@ function detectIsHttps(request: Request): boolean {
 }
 
 export async function GET(request: Request): Promise<Response> {
+  const customHash = await getAdminPasswordHash().catch(() => null);
   return NextResponse.json(
     {
       ok: true,
       authenticated: isRequestAdminAuthorized(request),
-      configured: isAdminConfigured(),
+      configured: isAdminConfigured() || Boolean(customHash),
+      usingCustomPassword: Boolean(customHash),
     },
     { status: 200, headers: { "Cache-Control": "no-store" } },
   );
 }
 
 export async function POST(request: Request): Promise<Response> {
-  if (!isAdminConfigured()) {
+  const storedHash = await getAdminPasswordHash().catch(() => null);
+  if (!isAdminConfigured() && !storedHash) {
     return NextResponse.json(
       { ok: false, error: "Studio Admin passcode is not configured on this server." },
       { status: 503, headers: { "Cache-Control": "no-store" } },
@@ -72,7 +76,7 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  if (!verifyAdminPasscode(parsed.data.passcode)) {
+  if (!verifyPasscodeAgainstSource(parsed.data.passcode, storedHash)) {
     return NextResponse.json(
       { ok: false, error: "Incorrect Studio passcode." },
       { status: 401, headers: { "Cache-Control": "no-store" } },

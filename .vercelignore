@@ -1,0 +1,9 @@
+/postcss.config.mjs
+/.agents/
+/data/
+*.db
+*.db-shm
+*.db-wal
+/.env*
+/node_modules/
+/.next/

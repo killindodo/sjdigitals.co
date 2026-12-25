@@ -16,6 +16,7 @@ import { BUNDLE_RULES } from "@/data/pricing";
 import type { QuotationResult } from "@/lib/quotation";
 import { formatInrRange } from "@/lib/quotation";
 import { trackStudioEvent } from "@/lib/analytics";
+import { StudioBorderBeam } from "@/components/branding/StudioVectors";
 import { useStudioRuntime } from "@/components/motion/StudioRuntimeProvider";
 import {
   getFriendlyAddonLabel,
@@ -124,7 +125,7 @@ export function EstimateDock({
             animate={{ opacity: 1, y: 0 }}
             exit={reducedMotion ? undefined : { opacity: 0, y: 8 }}
             transition={motionTransition}
-            className="glass-surface rounded-2xl border border-graphite/12 p-5 shadow-lg"
+            className="rounded-2xl border border-graphite/14 bg-white/78 backdrop-blur-xl p-5 shadow-[0_20px_50px_-20px_rgba(17,19,24,0.2),inset_0_1px_0_rgba(255,255,255,0.95)]"
           >
             <div className="flex flex-col gap-4">
               <div className="flex items-start gap-3">
@@ -172,8 +173,11 @@ export function EstimateDock({
             animate={{ opacity: 1, y: 0 }}
             exit={reducedMotion ? undefined : { opacity: 0, y: 8 }}
             transition={motionTransition}
-            className="glass-surface rounded-2xl border border-graphite/15 p-4 sm:p-5 shadow-xl"
+            className="relative overflow-hidden rounded-2xl border border-graphite/18 bg-white/84 backdrop-blur-xl p-4 sm:p-5 shadow-[0_24px_60px_-20px_rgba(17,19,24,0.24),inset_0_1px_0_rgba(255,255,255,0.95)]"
           >
+            {!reducedMotion ? (
+              <StudioBorderBeam size={110} duration={9} borderWidth={1.5} colorFrom="#38BDF8" colorTo="#D97706" />
+            ) : null}
             {/* Bundle Savings Banner or Next-Step Nudge */}
             {quotation.comboDiscountApplied && quotation.comboRule ? (
               <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-solar/30 bg-solar/10 px-3.5 py-2.5">

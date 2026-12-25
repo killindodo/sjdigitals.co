@@ -1,6 +1,12 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+} from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowRight,
@@ -15,6 +21,7 @@ import type { ShowcaseChapterSpec } from "@/lib/studioChapters";
 export interface SpecHudProps {
   chapters: readonly ShowcaseChapterSpec[];
   activeIndex: number;
+  direction?: number;
   reducedMotion: boolean;
   onSelectChapter: (chapterIndex: number) => void;
   onExploreService: (familyId: ProductFamilyId) => void;
@@ -24,33 +31,35 @@ export interface SpecHudProps {
 const SPATIAL_VARIANTS = {
   enter: (dir: number) => ({
     opacity: 0,
-    x: dir * 28,
-    y: 8,
-    rotateX: -8,
-    rotateY: dir * 6,
-    scale: 0.98,
+    x: dir * 24,
+    y: 6,
+    scale: 0.985,
   }),
   center: {
     opacity: 1,
     x: 0,
     y: 0,
-    rotateX: 0,
-    rotateY: 0,
     scale: 1,
   },
   exit: (dir: number) => ({
     opacity: 0,
-    x: dir * -28,
-    y: -6,
-    rotateX: 6,
-    rotateY: dir * -6,
-    scale: 0.98,
+    x: dir * -24,
+    y: -4,
+    scale: 0.985,
   }),
+};
+
+const DIALOG_SPRING = {
+  type: "spring" as const,
+  stiffness: 260,
+  damping: 30,
+  mass: 0.85,
 };
 
 export function SpecHud({
   chapters,
   activeIndex,
+  direction,
   reducedMotion,
   onSelectChapter,
   onExploreService,
@@ -60,26 +69,54 @@ export function SpecHud({
   const activeChapter = chapters[safeIndex] ?? chapters[0];
   const total = chapters.length;
 
-  const [dir, setDir] = useState(1);
+  const [clickDir, setClickDir] = useState(1);
+  const [contentHeight, setContentHeight] = useState<number | "auto">("auto");
+  const dir = direction ?? clickDir;
 
   const plateRef = useRef<HTMLElement | null>(null);
+  const measureRef = useRef<HTMLDivElement | null>(null);
+
+  // Measure active chapter height smoothly so the outer glass box stretches frame-by-frame
+  useEffect(() => {
+    const el = measureRef.current;
+    if (!el) return;
+
+    const updateHeight = () => {
+      const next = Math.ceil(el.getBoundingClientRect().height);
+      if (next > 0) {
+        setContentHeight((prev) => (prev === next ? prev : next));
+      }
+    };
+
+    updateHeight();
+
+    if (typeof ResizeObserver === "undefined") {
+      const onResize = () => updateHeight();
+      window.addEventListener("resize", onResize, { passive: true });
+      return () => window.removeEventListener("resize", onResize);
+    }
+
+    const observer = new ResizeObserver(() => updateHeight());
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [activeChapter.key]);
 
   const selectWithDirection = (targetIndex: number) => {
     const forward = (targetIndex - safeIndex + total) % total;
     const backward = (safeIndex - targetIndex + total) % total;
-    setDir(forward <= backward ? 1 : -1);
+    setClickDir(forward <= backward ? 1 : -1);
     onSelectChapter(targetIndex);
   };
 
   const handlePrev = () => {
     const prevIndex = (safeIndex - 1 + total) % total;
-    setDir(-1);
+    setClickDir(-1);
     onSelectChapter(prevIndex);
   };
 
   const handleNext = () => {
     const nextIndex = (safeIndex + 1) % total;
-    setDir(1);
+    setClickDir(1);
     onSelectChapter(nextIndex);
   };
 
@@ -165,21 +202,30 @@ export function SpecHud({
           }}
         />
 
-        <div className="relative z-10 overflow-hidden" style={{ perspective: "950px" }}>
-          <AnimatePresence mode="wait" initial={false} custom={dir}>
-            <motion.div
-              key={activeChapter.key}
-              custom={dir}
-              variants={reducedMotion ? undefined : SPATIAL_VARIANTS}
-              initial={reducedMotion ? false : "enter"}
-              animate="center"
-              exit={reducedMotion ? undefined : "exit"}
-              transition={{
-                duration: reducedMotion ? 0 : 0.34,
-                ease: [0.16, 1, 0.3, 1],
-              }}
-              style={{ transformStyle: "preserve-3d" }}
-            >
+        {/* Frame-by-frame dialog-box height stretch morph (zero flicker, crisp border-radius) */}
+        <motion.div
+          animate={
+            reducedMotion || contentHeight === "auto"
+              ? { height: "auto" }
+              : { height: contentHeight }
+          }
+          transition={reducedMotion ? { duration: 0 } : DIALOG_SPRING}
+          className="relative z-10 overflow-hidden will-change-[height]"
+        >
+          <div ref={measureRef} className="relative min-h-[116px]">
+            <AnimatePresence mode="popLayout" initial={false} custom={dir}>
+              <motion.div
+                key={activeChapter.key}
+                custom={dir}
+                variants={reducedMotion ? undefined : SPATIAL_VARIANTS}
+                initial={reducedMotion ? false : "enter"}
+                animate="center"
+                exit={reducedMotion ? undefined : "exit"}
+                transition={{
+                  duration: reducedMotion ? 0 : 0.36,
+                  ease: [0.16, 1, 0.3, 1],
+                }}
+              >
               {/* Top Micro-Bar: Counter + Eyebrow + Starting INR Price + Turnaround */}
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
@@ -254,9 +300,10 @@ export function SpecHud({
                   </motion.li>
                 ))}
               </ul>
-            </motion.div>
-          </AnimatePresence>
-        </div>
+              </motion.div>
+            </AnimatePresence>
+          </div>
+        </motion.div>
 
         {/* Unified Showroom Controls (< 5 Dots >) + Soft Gradient-Outline Pill CTAs */}
         <div className="relative z-10 mt-3 sm:mt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 border-t border-white/50 pt-2.5 sm:pt-3.5">

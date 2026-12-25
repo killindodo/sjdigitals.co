@@ -68,6 +68,108 @@ export default function AdminDashboardPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPasswords, setShowPasswords] = useState(false);
+  const [passwordSaving, setPasswordSaving] = useState(false);
+  const [confirmResetPwd, setConfirmResetPwd] = useState(false);
+  const [passwordFeedback, setPasswordFeedback] = useState<{
+    kind: "success" | "error";
+    text: string;
+  } | null>(null);
+
+  const handleChangePassword = async (event: FormEvent) => {
+    event.preventDefault();
+    setPasswordFeedback(null);
+    if (newPassword.length < 8) {
+      setPasswordFeedback({
+        kind: "error",
+        text: "New password must be at least 8 characters.",
+      });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordFeedback({
+        kind: "error",
+        text: "New passwords do not match.",
+      });
+      return;
+    }
+    setPasswordSaving(true);
+    try {
+      const res = await fetch("/api/admin/password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          currentPassword,
+          newPassword,
+          confirmPassword,
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        message?: string;
+        error?: string;
+      } | null;
+      if (!res.ok || !data?.ok) {
+        setPasswordFeedback({
+          kind: "error",
+          text: data?.error ?? "Unable to update password.",
+        });
+        return;
+      }
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setPasswordFeedback({
+        kind: "success",
+        text: data.message ?? "Admin password updated.",
+      });
+    } catch {
+      setPasswordFeedback({
+        kind: "error",
+        text: "Network error while updating password.",
+      });
+    } finally {
+      setPasswordSaving(false);
+    }
+  };
+
+  const handleResetPasswordToEnv = async () => {
+    setPasswordFeedback(null);
+    setPasswordSaving(true);
+    try {
+      const res = await fetch("/api/admin/password", { method: "DELETE" });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        message?: string;
+        error?: string;
+      } | null;
+      if (!res.ok || !data?.ok) {
+        setPasswordFeedback({
+          kind: "error",
+          text: data?.error ?? "Unable to reset password.",
+        });
+        return;
+      }
+      setConfirmResetPwd(false);
+      setPasswordFeedback({
+        kind: "success",
+        text:
+          data.message ??
+          "Reset complete. Login now uses STUDIO_ADMIN_PASSCODE.",
+      });
+    } catch {
+      setPasswordFeedback({
+        kind: "error",
+        text: "Network error while resetting password.",
+      });
+    } finally {
+      setPasswordSaving(false);
+    }
+  };
+
   const loadOverview = useCallback(async () => {
     setRefreshing(true);
     setActionError(null);
@@ -763,6 +865,138 @@ export default function AdminDashboardPage() {
                     );
                   })}
                 </div>
+              </div>
+            </form>
+
+            {/* Security & Change Password Card */}
+            <form
+              onSubmit={handleChangePassword}
+              className="glass-surface rounded-3xl p-5 sm:p-7 space-y-5"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="inline-flex items-center gap-2 font-display text-lg sm:text-xl font-bold text-graphite">
+                    <Lock className="h-5 w-5 text-solar" aria-hidden="true" />
+                    <span>Admin Password &amp; Security</span>
+                  </h2>
+                  <p className="mt-1 text-xs sm:text-sm text-slate-text">
+                    Change your passcode anytime. Stored as a salted scrypt hash — never plaintext.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowPasswords((v) => !v)}
+                  className="soft-pill-btn inline-flex min-h-[40px] items-center gap-1.5 border border-graphite/15 bg-white px-3.5 text-xs font-medium text-graphite cursor-pointer"
+                >
+                  {showPasswords ? (
+                    <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  <span>{showPasswords ? "Hide" : "Show"}</span>
+                </button>
+              </div>
+
+              {passwordFeedback ? (
+                <p
+                  role={passwordFeedback.kind === "error" ? "alert" : "status"}
+                  className={`rounded-xl border px-4 py-2 text-xs sm:text-sm font-semibold ${
+                    passwordFeedback.kind === "error"
+                      ? "border-rose-500/30 bg-rose-50/90 text-rose-800"
+                      : "border-emerald-600/25 bg-emerald-500/15 text-emerald-900"
+                  }`}
+                >
+                  {passwordFeedback.text}
+                </p>
+              ) : null}
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <label className="space-y-1.5 text-xs font-semibold text-graphite">
+                  <span>Current Password</span>
+                  <input
+                    type={showPasswords ? "text" : "password"}
+                    required
+                    autoComplete="current-password"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    placeholder="Current passcode"
+                    className="w-full min-h-[44px] rounded-xl border border-graphite/15 bg-white/85 px-3.5 text-sm font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+                  />
+                </label>
+
+                <label className="space-y-1.5 text-xs font-semibold text-graphite">
+                  <span>New Password (min 8 chars)</span>
+                  <input
+                    type={showPasswords ? "text" : "password"}
+                    required
+                    minLength={8}
+                    autoComplete="new-password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Strong new passcode"
+                    className="w-full min-h-[44px] rounded-xl border border-graphite/15 bg-white/85 px-3.5 text-sm font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+                  />
+                </label>
+
+                <label className="space-y-1.5 text-xs font-semibold text-graphite">
+                  <span>Confirm New Password</span>
+                  <input
+                    type={showPasswords ? "text" : "password"}
+                    required
+                    minLength={8}
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Repeat new passcode"
+                    className="w-full min-h-[44px] rounded-xl border border-graphite/15 bg-white/85 px-3.5 text-sm font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+                  />
+                </label>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="submit"
+                    disabled={passwordSaving}
+                    className="soft-pill-btn prismatic-border-hover inline-flex min-h-[46px] items-center gap-2 bg-graphite px-5 text-xs sm:text-sm font-semibold text-pearl cursor-pointer disabled:opacity-60"
+                  >
+                    <ShieldCheck className="h-4 w-4 text-solar" aria-hidden="true" />
+                    <span>{passwordSaving ? "Updating..." : "Update Password"}</span>
+                  </button>
+
+                  {confirmResetPwd ? (
+                    <span className="inline-flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={passwordSaving}
+                        onClick={() => void handleResetPasswordToEnv()}
+                        className="inline-flex min-h-[42px] items-center rounded-xl bg-rose-600 px-3.5 text-xs font-semibold text-white hover:bg-rose-700 cursor-pointer"
+                      >
+                        Confirm Reset
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmResetPwd(false)}
+                        className="inline-flex min-h-[42px] items-center rounded-xl border border-graphite/15 bg-white px-3 text-xs font-medium text-graphite cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmResetPwd(true)}
+                      className="inline-flex min-h-[42px] items-center rounded-xl border border-graphite/15 bg-white/75 px-3.5 text-xs font-medium text-slate-text hover:text-graphite cursor-pointer"
+                    >
+                      Reset to Server Default
+                    </button>
+                  )}
+                </div>
+
+                <p className="text-[11px] text-slate-text">
+                  Forgot it later? Delete the <code className="font-mono">admin_auth</code> row in Supabase SQL Editor to restore <code className="font-mono">STUDIO_ADMIN_PASSCODE</code>.
+                </p>
               </div>
             </form>
           </div>

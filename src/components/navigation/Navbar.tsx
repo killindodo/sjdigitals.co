@@ -188,7 +188,7 @@ export function Navbar() {
           {/* Center Spatial Pill Navigation with Spring Active Capsule */}
           <nav
             aria-label="Primary studio navigation"
-            className="hidden md:flex items-center gap-1 rounded-full border border-white/60 bg-white/40 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] backdrop-blur-xl"
+            className="hidden lg:flex items-center gap-1 rounded-full border border-white/60 bg-white/40 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] backdrop-blur-xl"
           >
             {NAV_LINKS.map((item) => {
               const isActive = activeNavId === item.id;
@@ -198,7 +198,7 @@ export function Navbar() {
                   href={item.href}
                   aria-current={isActive ? "location" : undefined}
                   onClick={(e) => handleNavJump(e, item)}
-                  className={`relative inline-flex min-h-[40px] items-center rounded-full px-4 py-2 font-display text-[11.5px] font-medium tracking-[-0.01em] transition-colors prismatic-border-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite ${
+                  className={`relative inline-flex whitespace-nowrap min-h-[40px] items-center rounded-full px-4 py-2 font-display text-[11.5px] font-medium tracking-[-0.01em] transition-colors prismatic-border-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite ${
                     isActive
                       ? "text-pearl"
                       : "text-graphite/80 hover:text-graphite"
@@ -222,13 +222,13 @@ export function Navbar() {
             })}
           </nav>
 
-          {/* Soft Futuristic CTA Pill + Mobile Toggle */}
-          <div className="flex items-center gap-2">
+          {/* Soft Futuristic CTA Pill + Mobile/Tablet Toggle */}
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={() => handleCtaClick("navbar")}
               data-cursor-label="BUILD"
-              className="hidden sm:inline-flex soft-pill-btn prismatic-border-hover min-h-[42px] items-center gap-2 bg-graphite px-5 py-2 font-display text-[11.5px] font-semibold tracking-[-0.01em] text-pearl shadow-[0_10px_24px_-8px_rgba(17,19,24,0.45)] hover:bg-graphite/95 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+              className="hidden sm:inline-flex whitespace-nowrap soft-pill-btn prismatic-border-hover min-h-[42px] items-center gap-2 bg-graphite px-5 py-2 font-display text-[11.5px] font-semibold tracking-[-0.01em] text-pearl shadow-[0_10px_24px_-8px_rgba(17,19,24,0.45)] hover:bg-graphite/95 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
             >
               <Sparkles className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
               <span>Start Project</span>
@@ -242,7 +242,7 @@ export function Navbar() {
               aria-expanded={mobileOpen}
               aria-controls="mobile-studio-nav"
               aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
-              className="md:hidden soft-pill-btn prismatic-border-hover inline-flex h-11 w-11 items-center justify-center border border-white/65 bg-white/55 text-graphite backdrop-blur-md hover:bg-white cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+              className="lg:hidden soft-pill-btn prismatic-border-hover inline-flex h-11 w-11 items-center justify-center border border-white/65 bg-white/55 text-graphite backdrop-blur-md hover:bg-white cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
             >
               {mobileOpen ? (
                 <X className="h-5 w-5" aria-hidden="true" />
@@ -257,7 +257,7 @@ export function Navbar() {
         {mobileOpen ? (
           <div
             id="mobile-studio-nav"
-            className="md:hidden border-t border-white/50 bg-pearl/78 backdrop-blur-2xl rounded-b-[26px] px-4 py-4 shadow-lg"
+            className="lg:hidden border-t border-white/50 bg-pearl/78 backdrop-blur-2xl rounded-b-[26px] px-4 py-4 shadow-lg"
           >
             <nav aria-label="Mobile studio navigation" className="flex flex-col gap-1.5">
               {NAV_LINKS.map((item, idx) => {

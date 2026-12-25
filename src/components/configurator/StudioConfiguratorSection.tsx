@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { Sparkles } from "lucide-react";
 import { PRODUCT_FAMILIES } from "@/data/services";
 import type { PricingTier, ProductFamilyId } from "@/data/services";
@@ -64,6 +66,29 @@ export function StudioConfiguratorSection() {
       setGpuPaused("studio-configurator", false);
     };
   }, [setGpuPaused]);
+
+  // Refresh downstream ScrollTrigger pins if configurator height changes (bundles/addons/stations)
+  useEffect(() => {
+    const target = sectionRef.current;
+    if (!target || typeof ResizeObserver === "undefined") return;
+    gsap.registerPlugin(ScrollTrigger);
+    let timerId = 0;
+    let lastHeight = Math.round(target.getBoundingClientRect().height);
+    const observer = new ResizeObserver((entries) => {
+      const nextHeight = Math.round(entries[0]?.contentRect.height ?? 0);
+      if (Math.abs(nextHeight - lastHeight) < 8) return;
+      lastHeight = nextHeight;
+      window.clearTimeout(timerId);
+      timerId = window.setTimeout(() => {
+        ScrollTrigger.refresh();
+      }, 120);
+    });
+    observer.observe(target);
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(timerId);
+    };
+  }, []);
 
   const [selectedStationIds, setSelectedStationIds] = useState<ProductFamilyId[]>([]);
   const [selectedTierByFamily, setSelectedTierByFamily] = useState<
@@ -317,7 +342,7 @@ export function StudioConfiguratorSection() {
           <div className="max-w-2xl">
             <h2
               id="studio-map-heading"
-              className="font-sans text-3xl md:text-4xl font-bold tracking-tight text-graphite"
+              className="font-display text-2xl sm:text-3xl md:text-4xl font-semibold tracking-[-0.025em] text-graphite"
             >
               Build Your Package
             </h2>
@@ -327,7 +352,7 @@ export function StudioConfiguratorSection() {
           </div>
 
           {entryBundleRule ? (
-            <div className="glass-surface inline-flex items-center gap-2 self-start rounded-full px-4 py-2 text-xs sm:text-sm font-medium text-graphite shadow-2xs md:self-auto">
+            <div className="inline-flex items-center gap-2 self-start rounded-full border border-graphite/12 bg-white/78 backdrop-blur-xl px-4 py-2 text-xs sm:text-sm font-medium text-graphite shadow-[0_8px_24px_-12px_rgba(17,19,24,0.16),inset_0_1px_0_rgba(255,255,255,0.95)] md:self-auto">
               <Sparkles className="h-4 w-4 shrink-0 text-solar" aria-hidden="true" />
               <span>
                 Pick {entryBundleRule.minStations}+ services to save{" "}

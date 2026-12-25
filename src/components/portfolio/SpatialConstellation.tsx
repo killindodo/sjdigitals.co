@@ -3,13 +3,15 @@
 import {
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
 import Image from "next/image";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useGSAP } from "@gsap/react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowRight,
@@ -19,7 +21,6 @@ import {
   Compass,
   ExternalLink,
   Film,
-  Globe,
   Layers,
   Maximize2,
   MessageCircle,
@@ -34,7 +35,10 @@ import { BRAND_CONFIG } from "@/data/brand";
 import type { PortfolioItem } from "@/data/portfolio";
 import { PRODUCT_FAMILY_BY_ID, type ProductFamilyId } from "@/data/services";
 import { useStudioRuntime } from "@/components/motion/StudioRuntimeProvider";
+import { SpatialReticle, StudioBorderBeam } from "@/components/branding/StudioVectors";
 import { trackStudioEvent } from "@/lib/analytics";
+
+gsap.registerPlugin(ScrollTrigger, useGSAP);
 
 interface SpatialConstellationProps {
   items: readonly PortfolioItem[];
@@ -42,37 +46,44 @@ interface SpatialConstellationProps {
   onScopeStation: (item: PortfolioItem) => void;
 }
 
+interface OrbitGeometry {
+  cardW: number;
+  radiusX: number;
+  radiusZ: number;
+  liftY: number;
+}
+
 const FAMILY_ACCENTS: Record<
   ProductFamilyId,
   { readonly glow: string; readonly ring: string; readonly dot: string; readonly text: string }
 > = {
   "web-digital-menus": {
-    glow: "rgba(56, 189, 248, 0.30)",
-    ring: "rgba(56, 189, 248, 0.55)",
+    glow: "rgba(56, 189, 248, 0.28)",
+    ring: "rgba(56, 189, 248, 0.52)",
     dot: "bg-sky-500",
     text: "text-sky-700",
   },
   "nfc-smart-cards": {
-    glow: "rgba(168, 85, 247, 0.28)",
-    ring: "rgba(168, 85, 247, 0.52)",
+    glow: "rgba(168, 85, 247, 0.26)",
+    ring: "rgba(168, 85, 247, 0.50)",
     dot: "bg-violet-500",
     text: "text-violet-700",
   },
   "brand-print-identity": {
-    glow: "rgba(245, 158, 11, 0.32)",
-    ring: "rgba(217, 119, 6, 0.58)",
+    glow: "rgba(245, 158, 11, 0.30)",
+    ring: "rgba(217, 119, 6, 0.55)",
     dot: "bg-amber-500",
     text: "text-amber-700",
   },
   "local-growth-listings": {
-    glow: "rgba(16, 185, 129, 0.28)",
-    ring: "rgba(16, 185, 129, 0.52)",
+    glow: "rgba(16, 185, 129, 0.26)",
+    ring: "rgba(16, 185, 129, 0.50)",
     dot: "bg-emerald-500",
     text: "text-emerald-700",
   },
   "digital-invites-creatives": {
-    glow: "rgba(234, 88, 12, 0.30)",
-    ring: "rgba(234, 88, 12, 0.55)",
+    glow: "rgba(234, 88, 12, 0.28)",
+    ring: "rgba(234, 88, 12, 0.52)",
     dot: "bg-orange-500",
     text: "text-orange-700",
   },
@@ -100,32 +111,47 @@ function isLogoItem(item: PortfolioItem): boolean {
 
 function buildInquiryHref(item: PortfolioItem): string {
   const station = PRODUCT_FAMILY_BY_ID[item.familyId];
-  const msg = `Hi Suryajyoti Digitals, I explored "${item.title}" in your 3D Spatial Constellation and want something similar (${station.title}).`;
+  const msg = `Hi Suryajyoti Digitals, I explored "${item.title}" in your 3D Spatial Orbit and want something similar (${station.title}).`;
   return `${BRAND_CONFIG.whatsappBaseUrl}?text=${encodeURIComponent(msg)}`;
 }
 
+function computeOrbitGeometry(stageWidth: number): OrbitGeometry {
+  if (stageWidth < 640) {
+    const cardW = 116;
+    const radiusX = Math.min(112, Math.max(72, Math.floor((stageWidth - cardW - 16) / 2)));
+    return { cardW, radiusX, radiusZ: 54, liftY: 12 };
+  }
+  if (stageWidth < 1024) {
+    return { cardW: 164, radiusX: 255, radiusZ: 118, liftY: 18 };
+  }
+  return { cardW: 196, radiusX: 375, radiusZ: 165, liftY: 22 };
+}
+
+function detectDataSaver(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+  return Boolean(conn?.saveData);
+}
+
 /**
- * Spatial Constellation (DevPod Hybrid H4 Orbital Showcase × H2 Spatial Lab)
+ * Spatial Constellation — Pinned Revolving-on-Scroll 3D Orbital Showcase
  *
- * All portfolio items (live websites, 3D logo MP4, Canva Pro video invite, crests,
- * NFC smart card, QR menu, Maps authority) float along a draggable 3D elliptical orbit
- * ring above a Pearl drafting-grid floor, synced with a floating front glass inspector
- * plinth and full-screen Quick-Inspect mode.
+ * Matches the services showroom's ScrollTrigger + Lenis revolving-on-scroll feel
+ * using pure CSS 3D preserve-3d with imperative ref transforms (0 React re-renders
+ * per scroll pixel, 0 extra WebGL contexts, 0 blur-3xl inside preserve-3d).
  *
- * Built for 60 FPS: pure GPU transform/opacity + feathered radial washes.
- * Zero extra WebGL contexts, zero blur-3xl filters, full prefers-reduced-motion fallback.
+ * All frosted glass HUD overlays stay strictly outside preserve-3d layers.
  */
 export function SpatialConstellation({
   items,
   reducedMotion,
   onScopeStation,
 }: SpatialConstellationProps) {
-  const { setScrollLocked } = useStudioRuntime();
+  const { setScrollLocked, scrollToTarget } = useStudioRuntime();
   const count = items.length;
+  const isScrollPinned = !reducedMotion && count > 1;
   const stepDeg = count > 0 ? 360 / count : 360;
 
-  // Continuous orbit angle in degrees (negative brings next item to front angle 0)
-  const [angleDeg, setAngleDeg] = useState(0);
   const [activeIndex, setActiveIndex] = useState(0);
   const [isAutoOrbit, setIsAutoOrbit] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -134,55 +160,148 @@ export function SpatialConstellation({
   const [isInView, setIsInView] = useState(false);
   const [docHidden, setDocHidden] = useState(false);
   const [expandedItem, setExpandedItem] = useState<PortfolioItem | null>(null);
-  const [radiusX, setRadiusX] = useState(390);
-  const [radiusZ, setRadiusZ] = useState(175);
+  const [saveData] = useState<boolean>(() => detectDataSaver());
+  const [geometry, setGeometry] = useState<OrbitGeometry>({
+    cardW: 196,
+    radiusX: 375,
+    radiusZ: 165,
+    liftY: 22,
+  });
 
-  const rootRef = useRef<HTMLDivElement | null>(null);
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const pinnedRef = useRef<HTMLDivElement | null>(null);
+  const pinnedTriggerRef = useRef<ScrollTrigger | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const orbitRef = useRef<HTMLDivElement | null>(null);
+  const nodeRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const progressBarRef = useRef<HTMLDivElement | null>(null);
+  const plinthTiltRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const modalVideoRef = useRef<HTMLVideoElement | null>(null);
   const modalDialogRef = useRef<HTMLDivElement | null>(null);
   const modalCloseBtnRef = useRef<HTMLButtonElement | null>(null);
   const prevFocusRef = useRef<HTMLElement | null>(null);
   const expandedItemIdRef = useRef<string | null>(null);
+
+  const floatIndexRef = useRef(0);
+  const activeIndexRef = useRef(0);
+  const geometryRef = useRef<OrbitGeometry>(geometry);
+  const dragStateRef = useRef<{
+    active: boolean;
+    engaged: boolean;
+    startX: number;
+    startY: number;
+    startFloat: number;
+    pointerId: number;
+  }>({
+    active: false,
+    engaged: false,
+    startX: 0,
+    startY: 0,
+    startFloat: 0,
+    pointerId: -1,
+  });
+
   useEffect(() => {
     expandedItemIdRef.current = expandedItem?.id ?? null;
   }, [expandedItem]);
-  const activeIndexRef = useRef(0);
+
   useEffect(() => {
-    activeIndexRef.current = activeIndex;
-  }, [activeIndex]);
-  const dragStateRef = useRef<{
-    active: boolean;
-    startX: number;
-    startAngle: number;
-    moved: boolean;
-  }>({ active: false, startX: 0, startAngle: 0, moved: false });
+    geometryRef.current = geometry;
+  }, [geometry]);
 
   const safeActive = count > 0 ? ((activeIndex % count) + count) % count : 0;
   const activeItem = items[safeActive] ?? null;
 
-  // Adapt orbit ellipse dimensions cleanly for mobile / tablet / desktop
-  useEffect(() => {
-    const updateRadii = () => {
-      const w = window.innerWidth;
-      if (w < 640) {
-        setRadiusX(112);
-        setRadiusZ(62);
-      } else if (w < 1024) {
-        setRadiusX(270);
-        setRadiusZ(125);
-      } else {
-        setRadiusX(410);
-        setRadiusZ(175);
-      }
-    };
-    updateRadii();
-    window.addEventListener("resize", updateRadii, { passive: true });
-    return () => window.removeEventListener("resize", updateRadii);
-  }, []);
+  // Imperative 60fps orbital transform writer — zero React state updates per scroll frame
+  const applyOrbitTransforms = useCallback(
+    (floatIdx: number) => {
+      if (count === 0) return;
+      const clamped = Math.max(0, Math.min(Math.max(0, count - 1), floatIdx));
+      const angleDeg = -floatIdx * stepDeg;
+      const { radiusX, radiusZ, liftY } = geometryRef.current;
 
-  // Track hidden browser tab so videos and auto-orbit pause in background
+      for (let i = 0; i < count; i++) {
+        const node = nodeRefs.current[i];
+        if (!node) continue;
+
+        const thetaDeg = i * stepDeg + angleDeg;
+        const rad = (thetaDeg * Math.PI) / 180;
+        const sinT = Math.sin(rad);
+        const cosT = Math.cos(rad); // +1 front, -1 back
+        const depth = (cosT + 1) / 2;
+
+        const x = sinT * radiusX;
+        const z = cosT * radiusZ;
+        const y = (1 - cosT) * -liftY;
+        const scale = reducedMotion ? 1 : 0.62 + depth * 0.40;
+        const tiltY = reducedMotion ? 0 : -sinT * 26;
+        const isBack = cosT < -0.25;
+        const isNearFront = cosT > 0.96;
+        const opacity = isBack ? 0 : 0.28 + Math.pow(depth, 1.35) * 0.72;
+
+        node.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) rotateY(${tiltY.toFixed(1)}deg) scale(${scale.toFixed(3)})`;
+        node.style.opacity = opacity.toFixed(2);
+        node.style.zIndex = String(Math.round(depth * 100));
+        node.style.pointerEvents = isBack ? "none" : "auto";
+        node.tabIndex = isBack ? -1 : 0;
+
+        const caption = node.querySelector<HTMLElement>("[data-orbit-caption]");
+        if (caption) {
+          caption.style.opacity = isNearFront ? "1" : "0";
+        }
+      }
+
+      if (progressBarRef.current) {
+        const pct = count > 1 ? clamped / (count - 1) : 1;
+        progressBarRef.current.style.transform = `scaleX(${Math.max(0, Math.min(1, pct)).toFixed(4)})`;
+      }
+    },
+    [count, reducedMotion, stepDeg],
+  );
+
+  // Measure real stage container width (prevents 360px mobile overflow)
+  useEffect(() => {
+    const target = orbitRef.current ?? stageRef.current;
+    if (!target) return;
+
+    const update = (width: number) => {
+      if (width <= 0) return;
+      const next = computeOrbitGeometry(width);
+      geometryRef.current = next;
+      setGeometry((prev) =>
+        prev.cardW === next.cardW &&
+        prev.radiusX === next.radiusX &&
+        prev.radiusZ === next.radiusZ &&
+        prev.liftY === next.liftY
+          ? prev
+          : next,
+      );
+      applyOrbitTransforms(floatIndexRef.current);
+    };
+
+    update(target.clientWidth);
+
+    if (typeof ResizeObserver === "undefined") {
+      const onResize = () => update(target.clientWidth);
+      window.addEventListener("resize", onResize, { passive: true });
+      return () => window.removeEventListener("resize", onResize);
+    }
+
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (entry) update(entry.contentRect.width);
+    });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [applyOrbitTransforms, isScrollPinned]);
+
+  // Apply initial transforms whenever geometry/items change
+  useEffect(() => {
+    applyOrbitTransforms(floatIndexRef.current);
+  }, [applyOrbitTransforms, geometry]);
+
+  // Pause videos and auto-orbit when tab is hidden
   useEffect(() => {
     const handleVisibility = () => setDocHidden(document.hidden);
     handleVisibility();
@@ -190,19 +309,143 @@ export function SpatialConstellation({
     return () => document.removeEventListener("visibilitychange", handleVisibility);
   }, []);
 
-  // Track section visibility so videos & optional auto-orbit pause offscreen
+  // Track section visibility for video & auto-orbit gating
   useEffect(() => {
-    const el = rootRef.current;
+    const el = trackRef.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver(
       (entries) => setIsInView(Boolean(entries[0]?.isIntersecting)),
-      { threshold: 0.14 },
+      { threshold: 0.08 },
     );
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
 
-  // Optional gentle auto-orbit (paused on drag, reduced motion, modal open, hidden tab, or offscreen)
+  // GSAP ScrollTrigger Pin — Revolving-on-Scroll (matching ScrollShowcase.tsx)
+  useGSAP(
+    () => {
+      pinnedTriggerRef.current = null;
+      if (!isScrollPinned || !pinnedRef.current) {
+        floatIndexRef.current = 0;
+        activeIndexRef.current = 0;
+        applyOrbitTransforms(0);
+        return;
+      }
+
+      const pinnedEl = pinnedRef.current;
+      const mm = gsap.matchMedia();
+      const maxIndex = Math.max(1, count - 1);
+
+      const createPinnedOrbit = (scrollLength: string) => {
+        const trigger = ScrollTrigger.create({
+          id: "portfolio-orbit-pinned",
+          trigger: pinnedEl,
+          start: "top top",
+          end: scrollLength,
+          pin: true,
+          pinSpacing: true,
+          scrub: 0.28,
+          anticipatePin: 1,
+          invalidateOnRefresh: true,
+          onUpdate: (self) => {
+            if (dragStateRef.current.engaged) return;
+            const p = Math.max(0, Math.min(1, self.progress));
+            const nextFloat = p * maxIndex;
+            floatIndexRef.current = nextFloat;
+            applyOrbitTransforms(nextFloat);
+
+            const nextIdx = Math.min(maxIndex, Math.round(nextFloat));
+            if (nextIdx !== activeIndexRef.current) {
+              activeIndexRef.current = nextIdx;
+              setActiveIndex(nextIdx);
+              if (items[nextIdx]?.mediaType === "video") {
+                setIsVideoPlaying(!reducedMotion && !saveData);
+              }
+            }
+          },
+          onLeave: () => {
+            floatIndexRef.current = maxIndex;
+            applyOrbitTransforms(maxIndex);
+            if (activeIndexRef.current !== maxIndex) {
+              activeIndexRef.current = maxIndex;
+              setActiveIndex(maxIndex);
+            }
+          },
+          onLeaveBack: () => {
+            floatIndexRef.current = 0;
+            applyOrbitTransforms(0);
+            if (activeIndexRef.current !== 0) {
+              activeIndexRef.current = 0;
+              setActiveIndex(0);
+            }
+          },
+        });
+        pinnedTriggerRef.current = trigger;
+      };
+
+      mm.add("(min-width: 768px)", () => {
+        const pct = Math.min(400, Math.max(120, (count - 1) * 34));
+        createPinnedOrbit(`+=${pct}%`);
+      });
+
+      mm.add("(max-width: 767px)", () => {
+        const pct = Math.min(260, Math.max(90, (count - 1) * 24));
+        createPinnedOrbit(`+=${pct}%`);
+      });
+
+      return () => {
+        pinnedTriggerRef.current = null;
+        mm.revert();
+      };
+    },
+    {
+      scope: trackRef,
+      dependencies: [isScrollPinned, count, reducedMotion, saveData],
+      revertOnUpdate: true,
+    },
+  );
+
+  // Sync scroll position & orbit ring cleanly when clicking card/ruler/prev/next/keys
+  const focusIndex = useCallback(
+    (targetIdx: number, track = true) => {
+      if (count === 0) return;
+      const wrapped = ((targetIdx % count) + count) % count;
+
+      const st = pinnedTriggerRef.current;
+      if (st && isScrollPinned && count > 1) {
+        const rawY = st.start + (wrapped / (count - 1)) * (st.end - st.start);
+        const safeY = Math.min(st.end - 1, Math.max(st.start + 1, rawY));
+        scrollToTarget(safeY, { duration: 0.72 });
+      } else {
+        floatIndexRef.current = wrapped;
+        applyOrbitTransforms(wrapped);
+      }
+
+      activeIndexRef.current = wrapped;
+      setActiveIndex(wrapped);
+
+      const chosen = items[wrapped];
+      if (chosen && track) {
+        trackStudioEvent("portfolio_item_view", {
+          portfolio_id: chosen.id,
+          service_category: chosen.familyId,
+        });
+      }
+      if (chosen?.mediaType === "video") {
+        setIsVideoPlaying(!reducedMotion && !saveData);
+      }
+    },
+    [applyOrbitTransforms, count, isScrollPinned, items, reducedMotion, saveData, scrollToTarget],
+  );
+
+  const stepBy = useCallback(
+    (delta: number) => {
+      focusIndex(activeIndexRef.current + delta);
+    },
+    [focusIndex],
+  );
+
+  // Optional auto-orbit (drives scroll smoothly via focusIndex so scroll & ring never drift)
   useEffect(() => {
     if (
       !isAutoOrbit ||
@@ -216,28 +459,25 @@ export function SpatialConstellation({
       return;
     }
     const id = window.setInterval(() => {
-      const next = (activeIndexRef.current + 1) % count;
-      activeIndexRef.current = next;
-      setActiveIndex(next);
-      setAngleDeg((a) => a - stepDeg);
+      focusIndex((activeIndexRef.current + 1) % count, false);
     }, 4200);
     return () => window.clearInterval(id);
-  }, [count, docHidden, expandedItem, isAutoOrbit, isDragging, isInView, reducedMotion, stepDeg]);
+  }, [count, docHidden, expandedItem, focusIndex, isAutoOrbit, isDragging, isInView, reducedMotion]);
 
-  // Play inline active video only while in view, tab visible, and not paused/expanded
+  // Active-only video playback (respects reduced motion, tab visibility, view, saveData, lightbox)
   useEffect(() => {
     const vid = videoRef.current;
     if (!vid || !activeItem || activeItem.mediaType !== "video") return;
-    if (!reducedMotion && isInView && !docHidden && isVideoPlaying && !expandedItem) {
+    if (!reducedMotion && !saveData && isInView && !docHidden && isVideoPlaying && !expandedItem) {
       vid.play().catch(() => {});
     } else {
       vid.pause();
     }
-  }, [activeItem, docHidden, expandedItem, isInView, isVideoPlaying, reducedMotion]);
+  }, [activeItem, docHidden, expandedItem, isInView, isVideoPlaying, reducedMotion, saveData]);
 
   const isLightboxOpen = Boolean(expandedItem);
 
-  // Lightbox lifecycle (scroll lock, focus move/restore, Tab focus trap) keyed on open state only
+  // Lightbox lifecycle (scroll lock, focus trap, focus restore) keyed on open state only
   useEffect(() => {
     if (!isLightboxOpen) return;
     prevFocusRef.current =
@@ -276,7 +516,7 @@ export function SpatialConstellation({
     };
   }, [isLightboxOpen, setScrollLocked]);
 
-  // Lightbox Escape & ArrowLeft/ArrowRight navigation (never tears down scroll lock/focus)
+  // Lightbox Escape & ArrowLeft/ArrowRight navigation
   useEffect(() => {
     if (!isLightboxOpen) return;
     const onKey = (e: globalThis.KeyboardEvent) => {
@@ -284,97 +524,101 @@ export function SpatialConstellation({
         setExpandedItem(null);
       } else if (e.key === "ArrowRight" && count > 1) {
         const curIdx = items.findIndex((entry) => entry.id === expandedItemIdRef.current);
-        const nextIdx = (curIdx + 1) % count;
-        setExpandedItem(items[nextIdx] ?? null);
+        setExpandedItem(items[(curIdx + 1) % count] ?? null);
       } else if (e.key === "ArrowLeft" && count > 1) {
         const curIdx = items.findIndex((entry) => entry.id === expandedItemIdRef.current);
-        const prevIdx = (curIdx - 1 + count) % count;
-        setExpandedItem(items[prevIdx] ?? null);
+        setExpandedItem(items[(curIdx - 1 + count) % count] ?? null);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [count, isLightboxOpen, items]);
 
-  // Rotate shortest angular path to bring target index directly to front (0 deg)
-  const focusIndex = useCallback(
-    (targetIdx: number, track = true) => {
-      if (count === 0) return;
-      const wrapped = ((targetIdx % count) + count) % count;
-      setActiveIndex(wrapped);
-      setAngleDeg((curr) => {
-        const target = -wrapped * stepDeg;
-        let diff = ((target - curr + 540) % 360) - 180;
-        if (diff < -180) diff += 360;
-        return curr + diff;
-      });
-      const chosen = items[wrapped];
-      if (chosen && track) {
-        trackStudioEvent("portfolio_item_view", {
-          portfolio_id: chosen.id,
-          service_category: chosen.familyId,
-        });
-      }
-      if (chosen?.mediaType === "video") {
-        setIsVideoPlaying(!reducedMotion);
-      }
-    },
-    [count, items, reducedMotion, stepDeg],
-  );
-
-  const stepBy = useCallback(
-    (delta: number) => {
-      focusIndex(safeActive + delta);
-    },
-    [focusIndex, safeActive],
-  );
-
+  // Horizontal drag override (touch-pan-y safe: waits until |dx| > |dy| && |dx| > 6px)
   const handleOrbitPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (reducedMotion || count <= 1) return;
     if ((event.target as HTMLElement).closest("button, a")) return;
     dragStateRef.current = {
       active: true,
+      engaged: false,
       startX: event.clientX,
-      startAngle: angleDeg,
-      moved: false,
+      startY: event.clientY,
+      startFloat: floatIndexRef.current,
+      pointerId: event.pointerId,
     };
-    setIsDragging(true);
-    event.currentTarget.setPointerCapture(event.pointerId);
   };
 
   const handleOrbitPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const drag = dragStateRef.current;
     if (!drag.active) return;
     const dx = event.clientX - drag.startX;
-    if (Math.abs(dx) > 4) drag.moved = true;
-    const sensitivity = radiusX < 200 ? 0.52 : 0.34;
-    setAngleDeg(drag.startAngle + dx * sensitivity);
+    const dy = event.clientY - drag.startY;
+
+    if (!drag.engaged) {
+      if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 8) {
+        // Yield cleanly to vertical page scrolling
+        drag.active = false;
+        return;
+      }
+      if (Math.abs(dx) <= 6) return;
+      drag.engaged = true;
+      setIsDragging(true);
+      try {
+        event.currentTarget.setPointerCapture(drag.pointerId);
+      } catch {
+        // Ignore if capture is unsupported
+      }
+    }
+
+    const pxPerCard = geometryRef.current.radiusX < 200 ? 68 : 120;
+    const nextFloat = Math.max(
+      0,
+      Math.min(count - 1, drag.startFloat - dx / pxPerCard),
+    );
+    floatIndexRef.current = nextFloat;
+    applyOrbitTransforms(nextFloat);
   };
 
   const finishDrag = (event: PointerEvent<HTMLDivElement>) => {
     const drag = dragStateRef.current;
     if (!drag.active) return;
+    const wasEngaged = drag.engaged;
     drag.active = false;
+    drag.engaged = false;
     setIsDragging(false);
-    try {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    } catch {
-      // Ignore if pointer capture already ended
-    }
-    // Snap cleanly to the nearest orbiting node
-    if (count > 0 && drag.moved) {
-      const snappedSteps = Math.round(-angleDeg / stepDeg);
-      const nearestIdx = ((snappedSteps % count) + count) % count;
-      setAngleDeg(-snappedSteps * stepDeg);
-      setActiveIndex(nearestIdx);
-      const chosen = items[nearestIdx];
-      if (chosen) {
-        trackStudioEvent("portfolio_item_view", {
-          portfolio_id: chosen.id,
-          service_category: chosen.familyId,
-        });
+
+    if (wasEngaged) {
+      try {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      } catch {
+        // Ignore if capture already released
       }
+      const nearest = Math.max(
+        0,
+        Math.min(count - 1, Math.round(floatIndexRef.current)),
+      );
+      focusIndex(nearest);
     }
+  };
+
+  // Zero-re-render pointer tilt glare on preview plinth (mouse only)
+  const handlePlinthPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (reducedMotion || event.pointerType !== "mouse" || !plinthTiltRef.current) {
+      return;
+    }
+    const rect = event.currentTarget.getBoundingClientRect();
+    const nx = (event.clientX - rect.left) / Math.max(1, rect.width) - 0.5;
+    const ny = (event.clientY - rect.top) / Math.max(1, rect.height) - 0.5;
+    plinthTiltRef.current.style.setProperty("--plinth-rx", `${(-ny * 5).toFixed(2)}deg`);
+    plinthTiltRef.current.style.setProperty("--plinth-ry", `${(nx * 6).toFixed(2)}deg`);
+    plinthTiltRef.current.style.setProperty("--plinth-mx", `${((nx + 0.5) * 100).toFixed(1)}%`);
+    plinthTiltRef.current.style.setProperty("--plinth-my", `${((ny + 0.5) * 100).toFixed(1)}%`);
+  };
+
+  const handlePlinthPointerLeave = () => {
+    if (!plinthTiltRef.current) return;
+    plinthTiltRef.current.style.setProperty("--plinth-rx", "0deg");
+    plinthTiltRef.current.style.setProperty("--plinth-ry", "0deg");
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -388,25 +632,6 @@ export function SpatialConstellation({
     }
   };
 
-  // Precompute 3D orbital coordinates & depth sorting once per angle update
-  const nodes = useMemo(() => {
-    return items.map((item, idx) => {
-      const thetaDeg = idx * stepDeg + angleDeg;
-      const rad = (thetaDeg * Math.PI) / 180;
-      const sinT = Math.sin(rad);
-      const cosT = Math.cos(rad); // +1 front, -1 back
-      const depth = (cosT + 1) / 2; // 0 (back) .. 1 (front)
-      const x = sinT * radiusX;
-      const z = cosT * radiusZ;
-      const y = (1 - cosT) * -22; // gentle elevated amphitheater horizon
-      const scale = reducedMotion ? 1 : 0.58 + depth * 0.44;
-      const opacity = 0.34 + depth * 0.66;
-      const zIndex = Math.round(depth * 100);
-      const tiltY = reducedMotion ? 0 : -sinT * 26;
-      return { item, idx, x, y, z, scale, opacity, zIndex, tiltY, depth };
-    });
-  }, [angleDeg, items, radiusX, radiusZ, reducedMotion, stepDeg]);
-
   if (!activeItem) return null;
 
   const accent = FAMILY_ACCENTS[activeItem.familyId];
@@ -415,424 +640,504 @@ export function SpatialConstellation({
   const counterLabel = `${String(safeActive + 1).padStart(2, "0")} / ${String(count).padStart(2, "0")}`;
 
   return (
-    <div
-      ref={rootRef}
-      tabIndex={0}
-      onKeyDown={handleKeyDown}
-      aria-label="Interactive 3D spatial portfolio constellation"
-      className="relative rounded-[32px] border border-white/75 bg-white/42 p-4 sm:p-6 lg:p-8 shadow-[0_28px_84px_-28px_rgba(17,19,24,0.22),inset_0_1px_0_rgba(255,255,255,0.9)] overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
-    >
-      {/* Perspective Drafting-Grid Floor Plane */}
+    <div ref={trackRef} className="relative w-full">
       <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[58%] opacity-[0.40]"
-        style={{
-          backgroundImage:
-            "linear-gradient(to right, rgba(17,19,24,0.085) 1px, transparent 1px), linear-gradient(to bottom, rgba(17,19,24,0.085) 1px, transparent 1px)",
-          backgroundSize: "42px 42px",
-          transform: "perspective(660px) rotateX(62deg) scale(1.28)",
-          transformOrigin: "bottom center",
-          maskImage: "linear-gradient(to top, rgba(0,0,0,0.9), transparent 86%)",
-          WebkitMaskImage: "linear-gradient(to top, rgba(0,0,0,0.9), transparent 86%)",
-        }}
-      />
-
-      {/* Ambient Feathered Discipline Aura (zero blur-3xl overhead) */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 -top-12 mx-auto h-72 w-[78%] rounded-full transition-colors duration-500"
-        style={{
-          background: `radial-gradient(ellipse at center, ${accent.glow} 0%, transparent 68%)`,
-        }}
-      />
-
-      {/* Top Spatial Console HUD */}
-      <div className="relative z-20 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-graphite/10 pb-4">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/75 bg-white/70 shadow-2xs">
-            <Compass
-              className={`h-5 w-5 text-solar ${
-                isAutoOrbit && !reducedMotion ? "animate-[spin_10s_linear_infinite]" : ""
-              }`}
-              aria-hidden="true"
-            />
-          </div>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-slate-text">
-                3D Portfolio Constellation
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/70 bg-white/75 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-graphite">
-                <span className={`h-1.5 w-1.5 rounded-full ${accent.dot}`} aria-hidden="true" />
-                <span>{station.title}</span>
-              </span>
-            </div>
-            <p className="mt-0.5 text-xs text-slate-text">
-              {reducedMotion
-                ? "Click any project below to inspect it on the plinth"
-                : "Drag the orbit ring left/right, use arrow keys, or click any floating card"}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {count > 1 && !reducedMotion ? (
-            <button
-              type="button"
-              onClick={() => setIsAutoOrbit((v) => !v)}
-              aria-pressed={isAutoOrbit}
-              className={`soft-pill-btn prismatic-border-hover inline-flex min-h-[40px] items-center gap-1.5 border px-3.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.08em] cursor-pointer ${
-                isAutoOrbit
-                  ? "border-graphite bg-graphite text-pearl"
-                  : "border-white/70 bg-white/65 text-graphite hover:bg-white"
-              }`}
-            >
-              {isAutoOrbit ? (
-                <Pause className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
-              ) : (
-                <Play className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
-              )}
-              <span>{isAutoOrbit ? "Orbiting" : "Auto Orbit"}</span>
-            </button>
-          ) : null}
-
-          <button
-            type="button"
-            onClick={() => focusIndex(0)}
-            aria-label="Reset orbit to first project"
-            className="soft-pill-btn prismatic-border-hover inline-flex h-10 w-10 items-center justify-center border border-white/70 bg-white/65 text-graphite hover:bg-white cursor-pointer"
-          >
-            <RotateCcw className="h-4 w-4" aria-hidden="true" />
-          </button>
-
-          <div className="inline-flex items-center gap-1 rounded-full border border-white/70 bg-white/70 p-1 shadow-2xs">
-            <button
-              type="button"
-              onClick={() => stepBy(-1)}
-              aria-label="Previous project"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-graphite transition-colors hover:bg-graphite hover:text-pearl cursor-pointer"
-            >
-              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-            </button>
-            <span
-              className="px-2 font-mono text-xs tabular-nums font-semibold text-graphite"
-              aria-live="polite"
-            >
-              {counterLabel}
-            </span>
-            <button
-              type="button"
-              onClick={() => stepBy(1)}
-              aria-label="Next project"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-graphite transition-colors hover:bg-graphite hover:text-pearl cursor-pointer"
-            >
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* DRAGGABLE 3D ELLIPTICAL ORBIT RING */}
-      {!reducedMotion && count > 1 ? (
+        ref={pinnedRef}
+        className={
+          isScrollPinned
+            ? "flex h-[100dvh] w-full flex-col justify-center pt-[84px] sm:pt-[96px] pb-2 sm:pb-3"
+            : "relative w-full"
+        }
+      >
         <div
-          ref={orbitRef}
-          onPointerDown={handleOrbitPointerDown}
-          onPointerMove={handleOrbitPointerMove}
-          onPointerUp={finishDrag}
-          onPointerCancel={finishDrag}
-          style={{ perspective: "1300px" }}
-          className={`relative z-10 mt-4 h-[230px] sm:h-[260px] w-full flex items-center justify-center select-none touch-pan-y ${
-            isDragging ? "cursor-grabbing" : "cursor-grab"
+          ref={stageRef}
+          tabIndex={0}
+          onKeyDown={handleKeyDown}
+          aria-label="Scroll-linked 3D spatial portfolio orbit"
+          className={`relative flex w-full flex-col rounded-[26px] sm:rounded-[30px] border border-white/75 bg-white/44 p-3 sm:p-4 lg:p-5 shadow-[0_28px_84px_-28px_rgba(17,19,24,0.22),inset_0_1px_0_rgba(255,255,255,0.9)] overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite ${
+            isScrollPinned ? "max-h-[calc(100dvh-100px)]" : ""
           }`}
         >
-          {/* Elliptical Orbital Guide Rings */}
+          {/* Perspective Drafting-Grid Floor Plane (zero blur-3xl overhead) */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[50%] border border-dashed opacity-45 transition-colors duration-500"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-[56%] opacity-[0.42]"
             style={{
-              width: `${radiusX * 2.08}px`,
-              height: `${radiusZ * 1.18}px`,
-              borderColor: accent.ring,
-              boxShadow: `0 0 36px ${accent.glow}`,
-            }}
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[50%] border border-white/65 opacity-60"
-            style={{
-              width: `${radiusX * 1.55}px`,
-              height: `${radiusZ * 0.85}px`,
+              backgroundImage:
+                "linear-gradient(to right, rgba(17,19,24,0.085) 1px, transparent 1px), linear-gradient(to bottom, rgba(17,19,24,0.085) 1px, transparent 1px)",
+              backgroundSize: "40px 40px",
+              transform: "perspective(660px) rotateX(64deg) scale(1.3)",
+              transformOrigin: "bottom center",
+              maskImage: "linear-gradient(to top, rgba(0,0,0,0.92), transparent 84%)",
+              WebkitMaskImage: "linear-gradient(to top, rgba(0,0,0,0.92), transparent 84%)",
             }}
           />
 
-          {/* Orbiting Specimen Nodes */}
+          {/* Ambient Feathered Discipline Aura */}
           <div
-            className="relative h-full w-full flex items-center justify-center"
-            style={{ transformStyle: "preserve-3d" }}
-          >
-            {nodes.map(({ item, idx, x, y, z, scale, opacity, zIndex, tiltY }) => {
-              const isFront = idx === safeActive;
-              const isLogo = isLogoItem(item);
-              return (
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 -top-10 mx-auto h-64 w-[76%] rounded-full transition-colors duration-500"
+            style={{
+              background: `radial-gradient(ellipse at center, ${accent.glow} 0%, transparent 68%)`,
+            }}
+          />
+
+          {/* Top Spatial Console HUD */}
+          <div className="relative z-20 flex flex-wrap items-center justify-between gap-2 border-b border-graphite/10 pb-2.5 sm:pb-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl border border-white/75 bg-white/75 shadow-2xs">
+                <Compass
+                  className={`h-4 w-4 sm:h-5 sm:w-5 text-solar ${
+                    isAutoOrbit && !reducedMotion ? "animate-[spin_10s_linear_infinite]" : ""
+                  }`}
+                  aria-hidden="true"
+                />
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-slate-text">
+                    {isScrollPinned ? "Scroll-Linked 3D Orbit" : "Spatial Portfolio Deck"}
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full border border-white/70 bg-white/75 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-graphite">
+                    <span className={`h-1.5 w-1.5 rounded-full ${accent.dot}`} aria-hidden="true" />
+                    <span className="truncate max-w-[140px] sm:max-w-none">{station.title}</span>
+                  </span>
+                </div>
+                <p className="hidden sm:block mt-0.5 text-[11px] text-slate-text">
+                  {reducedMotion
+                    ? "Select any project tick below to inspect it on the plinth"
+                    : "Scroll down to revolve projects, drag the ring, or click any tick below"}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              {count > 1 && !reducedMotion ? (
                 <button
-                  key={item.id}
                   type="button"
-                  onClick={() => focusIndex(idx)}
-                  aria-label={`Orbit to ${item.title}`}
-                  aria-pressed={isFront}
-                  style={{
-                    transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) rotateY(${tiltY.toFixed(1)}deg) scale(${scale.toFixed(3)})`,
-                    opacity: Number(opacity.toFixed(2)),
-                    zIndex,
-                    transition: isDragging
-                      ? "none"
-                      : "transform 680ms cubic-bezier(0.16, 1, 0.3, 1), opacity 500ms ease, box-shadow 300ms ease",
-                  }}
-                  className={`group absolute w-[124px] sm:w-[186px] rounded-2xl border p-1.5 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite ${
-                    isFront
-                      ? "border-solar bg-pearl shadow-[0_22px_48px_-14px_rgba(17,19,24,0.34)] ring-2 ring-solar/35"
-                      : "border-white/75 bg-white/85 shadow-[0_12px_28px_-14px_rgba(17,19,24,0.22)] hover:border-graphite/30"
+                  onClick={() => setIsAutoOrbit((v) => !v)}
+                  aria-pressed={isAutoOrbit}
+                  className={`soft-pill-btn prismatic-border-hover inline-flex min-h-[38px] items-center gap-1.5 border px-3 py-1 font-mono text-[10.5px] uppercase tracking-[0.08em] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite ${
+                    isAutoOrbit
+                      ? "border-graphite bg-graphite text-pearl"
+                      : "border-white/70 bg-white/70 text-graphite hover:bg-white"
                   }`}
                 >
-                  <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl bg-graphite/6">
-                    <Image
-                      src={getPreviewThumb(item)}
-                      alt={item.title}
-                      fill
-                      sizes="186px"
-                      className={
-                        isLogo
-                          ? "object-contain bg-white p-2"
-                          : "object-cover object-top"
-                      }
-                    />
-                    {item.mediaType === "video" ? (
-                      <span className="absolute right-1.5 top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-graphite/85 text-pearl">
-                        <Film className="h-2.5 w-2.5 text-solar" aria-hidden="true" />
-                      </span>
-                    ) : item.liveUrl ? (
-                      <span
-                        className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white"
-                        aria-hidden="true"
-                      />
-                    ) : null}
-                  </div>
-                  <div className="mt-1.5 flex items-center gap-1.5 px-1">
-                    <span className={`font-mono text-[9.5px] tabular-nums ${isFront ? "text-solar font-bold" : "text-slate-text"}`}>
-                      {String(idx + 1).padStart(2, "0")}
-                    </span>
-                    <span className="truncate text-[11px] font-semibold text-graphite">
-                      {item.title}
-                    </span>
-                  </div>
+                  {isAutoOrbit ? (
+                    <Pause className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
+                  ) : (
+                    <Play className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
+                  )}
+                  <span className="hidden sm:inline">{isAutoOrbit ? "Orbiting" : "Auto Orbit"}</span>
                 </button>
-              );
-            })}
-          </div>
-        </div>
-      ) : null}
-
-      {/* FRONT FLOATING GLASS INSPECTOR PLINTH (Synced with Orbit Ring) */}
-      <div className="relative z-20 mt-4 rounded-[28px] border border-white/85 bg-pearl/94 p-3 sm:p-5 shadow-[0_24px_64px_-22px_rgba(17,19,24,0.22),inset_0_1px_0_rgba(255,255,255,0.95)]">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-center">
-          {/* Preview Window */}
-          <div className="lg:col-span-7">
-            <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[20px] border border-graphite/10 bg-graphite/5">
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.div
-                  key={activeItem.id}
-                  initial={reducedMotion ? false : { opacity: 0, scale: 0.97, y: 8 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={reducedMotion ? undefined : { opacity: 0, scale: 1.02, y: -8 }}
-                  transition={{ duration: reducedMotion ? 0.01 : 0.28, ease: [0.16, 1, 0.3, 1] }}
-                  className="relative h-full w-full"
-                >
-                  {activeItem.mediaType === "video" ? (
-                    <>
-                      <video
-                        ref={videoRef}
-                        poster={activeItem.poster}
-                        muted={isMuted}
-                        loop
-                        playsInline
-                        preload="metadata"
-                        className="h-full w-full object-cover"
-                      >
-                        <source src={activeItem.videoSrc} type="video/mp4" />
-                        {activeItem.fallbackVideoSrc ? (
-                          <source src={activeItem.fallbackVideoSrc} type="video/mp4" />
-                        ) : null}
-                      </video>
-                      <div className="absolute bottom-3 right-3 z-20 flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setIsVideoPlaying((p) => !p)}
-                          aria-label={isVideoPlaying ? "Pause video" : "Play video"}
-                          className="inline-flex h-9 items-center gap-1.5 rounded-full bg-graphite/85 px-3 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-pearl shadow-md hover:bg-graphite cursor-pointer"
-                        >
-                          {isVideoPlaying ? (
-                            <Pause className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
-                          ) : (
-                            <Play className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
-                          )}
-                          <span>{isVideoPlaying ? "Pause" : "Play"}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setIsMuted((m) => !m)}
-                          aria-label={isMuted ? "Unmute video" : "Mute video"}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-graphite/85 text-pearl shadow-md hover:bg-graphite cursor-pointer"
-                        >
-                          {isMuted ? (
-                            <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />
-                          ) : (
-                            <Volume2 className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
-                          )}
-                        </button>
-                      </div>
-                    </>
-                  ) : (
-                    <Image
-                      src={activeItem.imageSrc ?? "/media/fulllogo-with-bg.webp"}
-                      alt={activeItem.title}
-                      fill
-                      sizes="(max-width: 1024px) 95vw, 52vw"
-                      className={
-                        isLogoItem(activeItem)
-                          ? "object-contain bg-white p-8 sm:p-12"
-                          : "object-cover object-top"
-                      }
-                    />
-                  )}
-                </motion.div>
-              </AnimatePresence>
-
-              {/* Floating Top Chips */}
-              <div className="absolute left-3 top-3 z-20 flex flex-wrap items-center gap-1.5">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/65 bg-pearl/92 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-graphite shadow-2xs">
-                  {activeItem.mediaType === "video" ? (
-                    <Film className="h-3 w-3 text-solar" aria-hidden="true" />
-                  ) : activeItem.liveUrl ? (
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
-                  ) : (
-                    <Layers className="h-3 w-3 text-solar" aria-hidden="true" />
-                  )}
-                  <span>
-                    {activeItem.mediaType === "video"
-                      ? "Motion Reel"
-                      : hostLabel ?? activeItem.category}
-                  </span>
-                </span>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setExpandedItem(activeItem)}
-                aria-label="Expand full preview"
-                className="absolute right-3 top-3 z-20 inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/65 bg-pearl/92 text-graphite shadow-sm transition-colors hover:bg-graphite hover:text-pearl cursor-pointer"
-              >
-                <Maximize2 className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-
-          {/* Right Telemetry & Actions */}
-          <div className="lg:col-span-5 flex flex-col gap-3.5 px-1">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className={`font-mono text-[11px] font-semibold uppercase tracking-[0.14em] ${accent.text}`}>
-                  {activeItem.category}
-                </span>
-                <span className="font-mono text-[11px] text-slate-text">
-                  · Node {String(safeActive + 1).padStart(2, "0")}
-                </span>
-              </div>
-              <h3 className="mt-1 font-sans text-xl sm:text-2xl font-semibold tracking-tight text-graphite">
-                {activeItem.title}
-              </h3>
-              <p className="mt-2 text-sm leading-relaxed text-slate-text">
-                {activeItem.summary}
-              </p>
-            </div>
-
-            <ul className="space-y-1.5">
-              {activeItem.highlights.map((bullet) => (
-                <li
-                  key={bullet}
-                  className="flex items-center gap-2 rounded-xl border border-graphite/8 bg-white/80 px-3 py-2 text-xs text-graphite"
-                >
-                  <Check className="h-3.5 w-3.5 shrink-0 text-solar" aria-hidden="true" />
-                  <span>{bullet}</span>
-                </li>
-              ))}
-            </ul>
-
-            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-graphite/10">
-              {activeItem.liveUrl ? (
-                <a
-                  href={activeItem.liveUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="soft-pill-btn prismatic-border-hover inline-flex min-h-[44px] items-center gap-2 bg-graphite px-5 py-2 text-xs sm:text-sm font-semibold text-pearl hover:bg-graphite/95"
-                >
-                  <ExternalLink className="h-4 w-4 text-solar" aria-hidden="true" />
-                  <span>Visit Live Site</span>
-                </a>
               ) : null}
 
-              <button
-                type="button"
-                onClick={() => onScopeStation(activeItem)}
-                className={`soft-pill-btn prismatic-border-hover inline-flex min-h-[44px] items-center gap-2 px-5 py-2 text-xs sm:text-sm font-semibold cursor-pointer ${
-                  activeItem.liveUrl
-                    ? "border border-graphite/15 bg-white text-graphite hover:bg-graphite/5"
-                    : "bg-graphite text-pearl hover:bg-graphite/95"
-                }`}
-              >
-                <span>{activeItem.liveUrl ? "Get Similar Site" : "Customize & Price"}</span>
-                <ArrowRight className="h-4 w-4 text-solar" aria-hidden="true" />
-              </button>
+              {count > 1 ? (
+                <button
+                  type="button"
+                  onClick={() => focusIndex(0)}
+                  aria-label="Reset orbit to first project"
+                  className="soft-pill-btn prismatic-border-hover inline-flex h-9 w-9 items-center justify-center border border-white/70 bg-white/70 text-graphite hover:bg-white cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              ) : null}
 
-              <a
-                href={buildInquiryHref(activeItem)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="soft-pill-btn prismatic-border-hover inline-flex min-h-[44px] items-center gap-1.5 border border-graphite/15 bg-white px-4 py-2 text-xs sm:text-sm font-medium text-graphite hover:bg-graphite/5"
-              >
-                <MessageCircle className="h-4 w-4 text-solar" aria-hidden="true" />
-                <span>WhatsApp</span>
-              </a>
+              {count > 1 ? (
+                <div className="inline-flex items-center gap-0.5 rounded-full border border-white/70 bg-white/75 p-0.5 shadow-2xs">
+                  <button
+                    type="button"
+                    onClick={() => stepBy(-1)}
+                    aria-label="Previous project"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full text-graphite transition-colors hover:bg-graphite hover:text-pearl cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+                  >
+                    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  <span
+                    className="px-1.5 font-mono text-[11px] tabular-nums font-semibold text-graphite"
+                    aria-live="polite"
+                  >
+                    {counterLabel}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => stepBy(1)}
+                    aria-label="Next project"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full text-graphite transition-colors hover:bg-graphite hover:text-pearl cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+                  >
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+              ) : null}
             </div>
           </div>
-        </div>
-      </div>
 
-      {/* Reduced-motion / Mobile Quick Index Pills */}
-      <div className="relative z-20 mt-4 flex items-center gap-1.5 overflow-x-auto pb-1">
-        {items.map((item, idx) => {
-          const isSelected = idx === safeActive;
-          return (
-            <button
-              key={`pill-${item.id}`}
-              type="button"
-              onClick={() => focusIndex(idx)}
-              aria-pressed={isSelected}
-              className={`shrink-0 inline-flex min-h-[38px] items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                isSelected
-                  ? "border-graphite bg-graphite text-pearl shadow-sm"
-                  : "border-white/70 bg-white/65 text-slate-text hover:bg-white hover:text-graphite"
+          {/* 3D ELLIPTICAL ORBIT RING (zero nested backdrop-blur inside preserve-3d) */}
+          {!reducedMotion && count > 1 ? (
+            <div
+              ref={orbitRef}
+              onPointerDown={handleOrbitPointerDown}
+              onPointerMove={handleOrbitPointerMove}
+              onPointerUp={finishDrag}
+              onPointerCancel={finishDrag}
+              style={{ perspective: "1300px" }}
+              className={`relative z-10 mt-1.5 sm:mt-2 h-[138px] sm:h-[164px] lg:h-[180px] w-full shrink-0 flex items-center justify-center select-none touch-pan-y ${
+                isDragging ? "cursor-grabbing" : "cursor-grab"
               }`}
             >
-              <span className={`font-mono text-[10px] tabular-nums ${isSelected ? "text-solar" : "text-slate-text"}`}>
-                {String(idx + 1).padStart(2, "0")}
-              </span>
-              <span className="max-w-[140px] truncate">{item.title}</span>
-              {item.liveUrl ? (
-                <Globe className="h-3 w-3 shrink-0 text-emerald-500" aria-hidden="true" />
-              ) : null}
-            </button>
-          );
-        })}
+              {/* Calibrated Geometric Vector Reticle (pure SVG, zero blur) */}
+              <SpatialReticle className="absolute inset-0 h-full w-full text-graphite opacity-90" />
+
+              {/* Elliptical Orbital Guide Rings */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[50%] border border-dashed opacity-50 transition-colors duration-500"
+                style={{
+                  width: `${geometry.radiusX * 2.06}px`,
+                  height: `${geometry.radiusZ * 1.18}px`,
+                  borderColor: accent.ring,
+                  boxShadow: `0 0 32px ${accent.glow}`,
+                }}
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[50%] border border-white/70 opacity-65"
+                style={{
+                  width: `${geometry.radiusX * 1.54}px`,
+                  height: `${geometry.radiusZ * 0.84}px`,
+                }}
+              />
+
+              {/* Orbiting Specimen Nodes (imperatively transformed at 60fps) */}
+              <div
+                className="relative h-full w-full flex items-center justify-center"
+                style={{ transformStyle: "preserve-3d" }}
+              >
+                {items.map((item, idx) => {
+                  const isFront = idx === safeActive;
+                  const isLogo = isLogoItem(item);
+                  return (
+                    <button
+                      key={item.id}
+                      ref={(el) => {
+                        nodeRefs.current[idx] = el;
+                      }}
+                      type="button"
+                      onClick={() => focusIndex(idx)}
+                      aria-label={`Orbit to ${item.title}`}
+                      aria-pressed={isFront}
+                      style={{
+                        width: `${geometry.cardW}px`,
+                        willChange: isDragging ? "transform" : undefined,
+                      }}
+                      className={`group absolute rounded-2xl border p-1.5 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite ${
+                        isFront
+                          ? "border-solar bg-pearl shadow-[0_20px_44px_-14px_rgba(17,19,24,0.34)] ring-2 ring-solar/35"
+                          : "border-white/80 bg-white/92 shadow-[0_10px_24px_-12px_rgba(17,19,24,0.22)] hover:border-graphite/35"
+                      }`}
+                    >
+                      <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl bg-graphite/6">
+                        <Image
+                          src={getPreviewThumb(item)}
+                          alt={item.title}
+                          fill
+                          sizes="196px"
+                          className={
+                            isLogo
+                              ? "object-contain bg-white p-2"
+                              : "object-cover object-top"
+                          }
+                        />
+                        {item.mediaType === "video" ? (
+                          <span className="absolute right-1.5 top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-graphite/85 text-pearl">
+                            <Film className="h-2.5 w-2.5 text-solar" aria-hidden="true" />
+                          </span>
+                        ) : item.liveUrl ? (
+                          <span
+                            className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white"
+                            aria-hidden="true"
+                          />
+                        ) : null}
+                      </div>
+                      <div
+                        data-orbit-caption="true"
+                        style={{ opacity: isFront ? 1 : 0, transition: "opacity 180ms ease" }}
+                        className="mt-1 flex items-center gap-1 px-1"
+                      >
+                        <span
+                          className={`font-mono text-[9.5px] tabular-nums ${
+                            isFront ? "text-solar font-bold" : "text-slate-text"
+                          }`}
+                        >
+                          {String(idx + 1).padStart(2, "0")}
+                        </span>
+                        <span className="truncate text-[10.5px] font-semibold text-graphite">
+                          {item.title}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+
+          {/* FLOATING GLASS INSPECTOR PLINTH (strictly OUTSIDE preserve-3d) */}
+          <div className="relative z-20 mt-2 rounded-[22px] sm:rounded-[24px] border border-white/85 bg-white/76 backdrop-blur-xl p-2.5 sm:p-3.5 shadow-[0_22px_56px_-22px_rgba(17,19,24,0.22),inset_0_1px_0_rgba(255,255,255,0.95)]">
+            {!reducedMotion ? <StudioBorderBeam size={120} duration={10} borderWidth={1.5} /> : null}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-center">
+              {/* Preview Window with zero-re-render pointer tilt glare */}
+              <div
+                className="lg:col-span-7"
+                onPointerMove={handlePlinthPointerMove}
+                onPointerLeave={handlePlinthPointerLeave}
+                style={{ perspective: "1000px" }}
+              >
+                <div
+                  ref={plinthTiltRef}
+                  style={{
+                    transform: reducedMotion
+                      ? undefined
+                      : "rotateX(var(--plinth-rx, 0deg)) rotateY(var(--plinth-ry, 0deg))",
+                    transition: "transform 180ms cubic-bezier(0.16, 1, 0.3, 1)",
+                  }}
+                  className="relative aspect-[16/10] max-h-[23dvh] sm:max-h-[30dvh] lg:max-h-[34dvh] w-full overflow-hidden rounded-[16px] border border-graphite/10 bg-graphite/5"
+                >
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.div
+                      key={activeItem.id}
+                      initial={reducedMotion ? false : { opacity: 0, scale: 0.97, y: 6 }}
+                      animate={{ opacity: 1, scale: 1, y: 0 }}
+                      exit={reducedMotion ? undefined : { opacity: 0, scale: 1.02, y: -6 }}
+                      transition={{ duration: reducedMotion ? 0.01 : 0.24, ease: [0.16, 1, 0.3, 1] }}
+                      className="relative h-full w-full"
+                    >
+                      {activeItem.mediaType === "video" ? (
+                        <>
+                          <video
+                            key={activeItem.id}
+                            ref={videoRef}
+                            poster={activeItem.poster}
+                            muted={isMuted}
+                            loop
+                            playsInline
+                            preload={saveData ? "none" : "metadata"}
+                            className="h-full w-full object-cover"
+                          >
+                            <source src={activeItem.videoSrc} type="video/mp4" />
+                            {activeItem.fallbackVideoSrc ? (
+                              <source src={activeItem.fallbackVideoSrc} type="video/mp4" />
+                            ) : null}
+                          </video>
+                          <div className="absolute bottom-2.5 right-2.5 z-20 flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setIsVideoPlaying((p) => !p)}
+                              aria-label={isVideoPlaying ? "Pause video" : "Play video"}
+                              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-graphite/85 px-3 font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-pearl shadow-md hover:bg-graphite cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pearl"
+                            >
+                              {isVideoPlaying ? (
+                                <Pause className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
+                              ) : (
+                                <Play className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
+                              )}
+                              <span>{isVideoPlaying ? "Pause" : "Play"}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setIsMuted((m) => !m)}
+                              aria-label={isMuted ? "Unmute video" : "Mute video"}
+                              className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-graphite/85 text-pearl shadow-md hover:bg-graphite cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pearl"
+                            >
+                              {isMuted ? (
+                                <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />
+                              ) : (
+                                <Volume2 className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
+                              )}
+                            </button>
+                          </div>
+                        </>
+                      ) : (
+                        <Image
+                          src={activeItem.imageSrc ?? "/media/fulllogo-with-bg.webp"}
+                          alt={activeItem.title}
+                          fill
+                          sizes="(max-width: 1024px) 94vw, 50vw"
+                          className={
+                            isLogoItem(activeItem)
+                              ? "object-contain bg-white p-6 sm:p-10"
+                              : "object-cover object-top"
+                          }
+                        />
+                      )}
+                    </motion.div>
+                  </AnimatePresence>
+
+                  {/* Feathered Specular Sheen */}
+                  {!reducedMotion ? (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 z-10 opacity-45"
+                      style={{
+                        background:
+                          "radial-gradient(360px circle at var(--plinth-mx, 50%) var(--plinth-my, 30%), rgba(255,255,255,0.28), rgba(56,189,248,0.06) 42%, transparent 70%)",
+                      }}
+                    />
+                  ) : null}
+
+                  <button
+                    type="button"
+                    onClick={() => setExpandedItem(activeItem)}
+                    aria-label="Expand full preview"
+                    className="absolute right-2.5 bottom-2.5 z-20 inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/75 bg-pearl/94 text-graphite shadow-sm transition-colors hover:bg-graphite hover:text-pearl cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+                  >
+                    <Maximize2 className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Right Telemetry & Actions */}
+              <div className="lg:col-span-5 flex flex-col gap-2 sm:gap-2.5 px-0.5">
+                <div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className={`font-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] ${accent.text}`}>
+                      {activeItem.category}
+                    </span>
+                    {hostLabel ? (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-graphite/10 bg-white/85 px-2 py-0.5 font-mono text-[10px] text-graphite">
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+                        <span>{hostLabel}</span>
+                      </span>
+                    ) : activeItem.mediaType === "video" ? (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-graphite/10 bg-white/85 px-2 py-0.5 font-mono text-[10px] text-graphite">
+                        <Film className="h-2.5 w-2.5 text-solar" aria-hidden="true" />
+                        <span>Motion Reel</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-graphite/10 bg-white/85 px-2 py-0.5 font-mono text-[10px] text-graphite">
+                        <Layers className="h-2.5 w-2.5 text-solar" aria-hidden="true" />
+                        <span>Showcase</span>
+                      </span>
+                    )}
+                    <span className="font-mono text-[10.5px] tabular-nums text-slate-text">
+                      · {String(safeActive + 1).padStart(2, "0")}
+                    </span>
+                  </div>
+                  <h3 className="mt-0.5 font-display text-lg sm:text-xl lg:text-2xl font-semibold tracking-tight text-graphite">
+                    {activeItem.title}
+                  </h3>
+                  <p className="mt-1 line-clamp-2 sm:line-clamp-3 text-xs sm:text-sm leading-relaxed text-slate-text">
+                    {activeItem.summary}
+                  </p>
+                </div>
+
+                <ul className="hidden sm:grid sm:grid-cols-1 gap-1.5">
+                  {activeItem.highlights.map((bullet) => (
+                    <li
+                      key={bullet}
+                      className="flex items-center gap-2 rounded-xl border border-graphite/8 bg-white/85 px-3 py-1.5 text-xs text-graphite"
+                    >
+                      <Check className="h-3.5 w-3.5 shrink-0 text-solar" aria-hidden="true" />
+                      <span>{bullet}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-graphite/10">
+                  <button
+                    type="button"
+                    onClick={() => onScopeStation(activeItem)}
+                    className="soft-pill-btn prismatic-border-hover inline-flex min-h-[48px] items-center gap-2 bg-graphite px-5 py-2 text-xs sm:text-sm font-semibold text-pearl hover:bg-graphite/95 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+                  >
+                    <span>Build Similar Project</span>
+                    <ArrowRight className="h-4 w-4 text-solar" aria-hidden="true" />
+                  </button>
+
+                  {activeItem.liveUrl ? (
+                    <a
+                      href={activeItem.liveUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="soft-pill-btn prismatic-border-hover inline-flex min-h-[48px] items-center gap-1.5 border border-graphite/15 bg-white px-4 py-2 text-xs sm:text-sm font-semibold text-graphite hover:bg-graphite/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+                    >
+                      <ExternalLink className="h-4 w-4 text-solar" aria-hidden="true" />
+                      <span>Open Live Site</span>
+                    </a>
+                  ) : null}
+
+                  <a
+                    href={buildInquiryHref(activeItem)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Message on WhatsApp about ${activeItem.title}`}
+                    className="soft-pill-btn prismatic-border-hover inline-flex min-h-[48px] min-w-[48px] items-center justify-center gap-1.5 border border-graphite/15 bg-white px-3 py-2 text-xs sm:text-sm font-medium text-graphite hover:bg-graphite/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+                  >
+                    <MessageCircle className="h-4 w-4 text-solar" aria-hidden="true" />
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* CALIBRATED RULER SCRUBBER BAR (Scroll-synced progress + jump ticks) */}
+          {count > 1 ? (
+            <div className="relative z-20 mt-2.5 sm:mt-3 pt-1">
+              <div className="relative h-1 w-full overflow-hidden rounded-full bg-graphite/10">
+                <div
+                  ref={progressBarRef}
+                  className="h-full w-full origin-left bg-gradient-to-r from-[#38BDF8] via-[#A855F7] to-[#F59E0B]"
+                  style={{ transform: `scaleX(${count > 1 ? safeActive / (count - 1) : 1})` }}
+                />
+              </div>
+
+              <div
+                role="group"
+                aria-label="Jump to project"
+                className="no-scrollbar mt-1 flex items-center gap-1 overflow-x-auto pb-0.5"
+              >
+                {items.map((item, idx) => {
+                  const isSelected = idx === safeActive;
+                  const itemAccent = FAMILY_ACCENTS[item.familyId];
+                  return (
+                    <button
+                      key={`tick-${item.id}`}
+                      type="button"
+                      onClick={() => focusIndex(idx)}
+                      aria-pressed={isSelected}
+                      aria-label={`Jump to project ${idx + 1}: ${item.title}`}
+                      className={`group shrink-0 inline-flex min-h-[38px] sm:min-h-[40px] flex-1 min-w-[44px] flex-col items-center justify-center gap-1 rounded-xl border px-2 py-1 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite ${
+                        isSelected
+                          ? "border-graphite bg-graphite text-pearl shadow-xs"
+                          : "border-white/70 bg-white/60 text-slate-text hover:bg-white hover:text-graphite"
+                      }`}
+                    >
+                      <span className="flex items-center gap-1">
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${itemAccent.dot}`}
+                          aria-hidden="true"
+                        />
+                        <span
+                          className={`font-mono text-[10.5px] tabular-nums font-semibold ${
+                            isSelected ? "text-solar" : "text-slate-text group-hover:text-graphite"
+                          }`}
+                        >
+                          {String(idx + 1).padStart(2, "0")}
+                        </span>
+                      </span>
+                      <span
+                        className={`hidden md:block max-w-[92px] truncate text-[10px] leading-none ${
+                          isSelected ? "text-pearl/85" : "text-slate-text"
+                        }`}
+                      >
+                        {item.title}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+        </div>
       </div>
 
       {/* Full-Screen Spatial Lightbox */}
@@ -854,7 +1159,11 @@ export function SpatialConstellation({
               initial={reducedMotion ? false : { opacity: 0, scale: 0.94, y: 16 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={reducedMotion ? undefined : { opacity: 0, scale: 0.96, y: 12 }}
-              transition={reducedMotion ? { duration: 0.01 } : { type: "spring", stiffness: 280, damping: 26 }}
+              transition={
+                reducedMotion
+                  ? { duration: 0.01 }
+                  : { type: "spring", stiffness: 280, damping: 26 }
+              }
               onClick={(e) => e.stopPropagation()}
               className="relative w-full max-w-4xl overflow-hidden rounded-3xl border border-white/70 bg-pearl shadow-2xl"
             >
@@ -874,7 +1183,7 @@ export function SpatialConstellation({
                     ref={modalVideoRef}
                     poster={expandedItem.poster}
                     controls
-                    autoPlay={!reducedMotion}
+                    autoPlay={!reducedMotion && !saveData}
                     playsInline
                     className="h-full w-full object-contain bg-graphite"
                   >
@@ -909,7 +1218,7 @@ export function SpatialConstellation({
                     href={expandedItem.liveUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="soft-pill-btn inline-flex min-h-[40px] items-center gap-1.5 bg-graphite px-4 py-2 text-xs font-semibold text-pearl"
+                    className="soft-pill-btn inline-flex min-h-[40px] items-center gap-1.5 bg-graphite px-4 py-2 text-xs font-semibold text-pearl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
                   >
                     <ExternalLink className="h-3.5 w-3.5 text-solar" aria-hidden="true" />
                     <span>Open Live Site</span>

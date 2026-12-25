@@ -404,10 +404,6 @@ function MagicalServiceCard({
   const startingPriceLabel = `From ${formatInr(family.startingPriceInr)}`;
   const spanClass = getBentoSpanClass(index);
 
-  const tierTransition = reducedMotion
-    ? { duration: 0 }
-    : { duration: 0.18, ease: [0.22, 1, 0.36, 1] as const };
-
   const handlePointerMove = (e: PointerEvent<HTMLDivElement>) => {
     if (reducedMotion || e.pointerType !== "mouse") return;
     const rect = e.currentTarget.getBoundingClientRect();
@@ -430,8 +426,16 @@ function MagicalServiceCard({
   const isVisualActive = isHovered || isSelected;
 
   return (
-    <div
+    <motion.div
       id={`service-card-${family.id}`}
+      initial={reducedMotion ? false : { opacity: 0, y: 20, scale: 0.97 }}
+      whileInView={{ opacity: 1, y: 0, scale: 1 }}
+      viewport={{ once: true, amount: 0.16 }}
+      transition={{
+        duration: reducedMotion ? 0 : 0.44,
+        delay: reducedMotion ? 0 : index * 0.06,
+        ease: [0.16, 1, 0.3, 1],
+      }}
       onPointerEnter={() => setIsHovered(true)}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
@@ -447,15 +451,15 @@ function MagicalServiceCard({
       }
       className={`${spanClass} group scroll-mt-28 relative rounded-2xl p-[1.5px] transition-[transform,box-shadow,background] duration-250 ease-out ${
         isSelected
-          ? "shadow-[0_18px_40px_-14px_rgba(17,19,24,0.22)]"
-          : "bg-graphite/12 shadow-2xs hover:shadow-[0_14px_30px_-12px_rgba(17,19,24,0.16)]"
+          ? "shadow-[0_20px_44px_-16px_rgba(17,19,24,0.24)]"
+          : "bg-gradient-to-br from-white/90 via-graphite/12 to-graphite/18 shadow-[0_12px_30px_-16px_rgba(17,19,24,0.14)] hover:shadow-[0_18px_38px_-14px_rgba(17,19,24,0.2)]"
       }`}
     >
       <div
-        className={`relative overflow-hidden rounded-[14.5px] transition-colors backdrop-blur-2xl ${
+        className={`relative overflow-hidden rounded-[14.5px] transition-colors backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.95)] ${
           isSelected
-            ? "bg-white/55"
-            : "bg-white/36 hover:bg-white/48"
+            ? "bg-white/88"
+            : "bg-white/70 hover:bg-white/84"
         }`}
       >
         {/* Pointer-tracking service aura spotlight */}
@@ -571,18 +575,23 @@ function MagicalServiceCard({
           </div>
         </div>
 
-        {/* Inline Tier Options (revealed inside card when selected) */}
+        {/* Inline Tier Options (frame-by-frame smooth stretch inside card when selected) */}
         <AnimatePresence initial={false}>
           {isSelected ? (
             <motion.div
               key={`tiers-${family.id}`}
-              initial={reducedMotion ? false : { opacity: 0, y: -6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={reducedMotion ? undefined : { opacity: 0, y: -4 }}
-              transition={tierTransition}
+              initial={reducedMotion ? false : { opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={reducedMotion ? undefined : { opacity: 0, height: 0 }}
+              transition={
+                reducedMotion
+                  ? { duration: 0 }
+                  : { type: "spring", stiffness: 280, damping: 32, mass: 0.85 }
+              }
               onClick={(event) => event.stopPropagation()}
-              className="relative border-t border-graphite/10 px-5 pt-3.5 pb-5 sm:px-6"
+              className="relative overflow-hidden border-t border-graphite/10"
             >
+              <div className="px-5 pt-3.5 pb-5 sm:px-6">
               <p className="mb-2.5 text-xs font-medium text-slate-text">
                 Choose an option:
               </p>
@@ -640,11 +649,12 @@ function MagicalServiceCard({
                   {activeTier.description}
                 </p>
               ) : null}
+              </div>
             </motion.div>
           ) : null}
         </AnimatePresence>
       </div>
-    </div>
+    </motion.div>
   );
 }
 
@@ -681,8 +691,14 @@ export function StudioFloorMap({
         ))}
       </div>
 
-      {/* Optional Extras Row (Frosted Liquid Glass) */}
-      <div className="glass-surface rounded-2xl p-5 shadow-xs sm:p-6">
+      {/* Optional Extras Row (Sculpted Frosted Glass) */}
+      <motion.div
+        initial={reducedMotion ? false : { opacity: 0, y: 18, scale: 0.985 }}
+        whileInView={{ opacity: 1, y: 0, scale: 1 }}
+        viewport={{ once: true, amount: 0.2 }}
+        transition={{ duration: reducedMotion ? 0 : 0.42, ease: [0.16, 1, 0.3, 1] }}
+        className="rounded-2xl border border-graphite/14 bg-white/74 backdrop-blur-xl p-5 shadow-[0_14px_34px_-16px_rgba(17,19,24,0.14),inset_0_1px_0_rgba(255,255,255,0.95)] sm:p-6"
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="inline-flex items-center gap-2 font-sans text-base sm:text-lg font-bold tracking-tight text-graphite">
@@ -743,7 +759,7 @@ export function StudioFloorMap({
             );
           })}
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }

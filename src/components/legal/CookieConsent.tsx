@@ -181,80 +181,69 @@ export function CookieConsent() {
     <aside
       role="dialog"
       aria-label="Cookie and analytics preferences"
-      className="fixed bottom-4 left-4 right-4 sm:right-auto sm:left-5 z-[95] sm:w-full sm:max-w-[400px] rounded-2xl border border-graphite/15 bg-pearl/95 p-4 sm:p-5 shadow-[0_24px_60px_rgba(24,25,27,0.18)] backdrop-blur-xl prismatic-border"
+      className="fixed bottom-3 inset-x-3 sm:inset-x-auto sm:left-5 sm:bottom-4 z-[45] sm:max-w-[540px] rounded-2xl border border-graphite/12 bg-pearl/95 px-3.5 py-2.5 sm:px-4 sm:py-3 shadow-[0_14px_40px_rgba(17,19,24,0.14)] backdrop-blur-xl"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-graphite/12 bg-white shadow-2xs">
-            <Cookie className="h-4.5 w-4.5 text-solar" aria-hidden="true" />
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+        <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-graphite/10 bg-white">
+            <Cookie className="h-4 w-4 text-solar" aria-hidden="true" />
           </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-slate-text">
-                Privacy &amp; Cookies
-              </span>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] sm:text-xs leading-snug text-slate-text">
+              <span className="font-semibold text-graphite">Cookies</span>
               {parsed.choice ? (
-                <span className="inline-flex items-center gap-1 rounded-full border border-graphite/12 bg-white px-2 py-0.5 font-mono text-[10px] text-graphite">
+                <span className="inline-flex items-center gap-1 rounded-full border border-graphite/10 bg-white px-1.5 py-0.5 font-mono text-[10px] text-graphite">
                   <ShieldCheck className="h-3 w-3 text-emerald-600" aria-hidden="true" />
-                  <span>
-                    Current: {parsed.choice === "accepted" ? "Analytics Enabled" : "Essential Only"}
-                  </span>
+                  <span>{parsed.choice === "accepted" ? "Analytics On" : "Essential"}</span>
                 </span>
               ) : null}
+              <span>Essential storage + optional analytics.</span>
+              <span className="inline-flex items-center gap-1.5">
+                <Link
+                  href="/privacy-policy"
+                  className="inline-flex min-h-[28px] items-center rounded-sm font-medium text-graphite underline decoration-graphite/30 hover:text-amber-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+                >
+                  Privacy
+                </Link>
+                <span aria-hidden="true">&middot;</span>
+                <Link
+                  href="/terms"
+                  className="inline-flex min-h-[28px] items-center rounded-sm font-medium text-graphite underline decoration-graphite/30 hover:text-amber-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+                >
+                  Terms
+                </Link>
+              </span>
             </div>
-            <h2 className="mt-1 font-sans text-sm sm:text-base font-semibold text-graphite">
-              Your Privacy Choices at Suryajyoti Digitals
-            </h2>
-            <p className="mt-1 text-xs sm:text-sm leading-relaxed text-slate-text">
-              We use essential browser storage to remember your preference, plus optional
-              analytics cookies to understand popular services (never personal names,
-              phone numbers, or advertising tracking).{" "}
-              <Link
-                href="/privacy-policy"
-                className="rounded-sm font-medium text-graphite underline decoration-graphite/30 hover:text-amber-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
-              >
-                Privacy Policy
-              </Link>{" "}
-              &middot;{" "}
-              <Link
-                href="/terms"
-                className="rounded-sm font-medium text-graphite underline decoration-graphite/30 hover:text-amber-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
-              >
-                Terms of Service
-              </Link>
-              .
-            </p>
           </div>
         </div>
 
-        {parsed.choice !== null ? (
+        <div className="flex items-center justify-end gap-1.5 shrink-0">
           <button
-            ref={closeBtnRef}
             type="button"
-            onClick={dismissPreferences}
-            aria-label="Close cookie preferences"
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-graphite/12 bg-white text-graphite hover:bg-graphite hover:text-pearl transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+            onClick={() => saveChoice("essential")}
+            className="inline-flex min-h-[38px] items-center justify-center rounded-xl border border-graphite/15 bg-white px-3 py-1.5 text-xs font-medium text-graphite transition-colors hover:bg-graphite/5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
           >
-            <X className="h-4 w-4" aria-hidden="true" />
+            Essential
           </button>
-        ) : null}
-      </div>
-
-      <div className="mt-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-end gap-2">
-        <button
-          type="button"
-          onClick={() => saveChoice("essential")}
-          className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-graphite/15 bg-white px-4 py-2 text-xs sm:text-sm font-medium text-graphite transition-colors hover:bg-graphite/5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
-        >
-          Essential Only
-        </button>
-        <button
-          type="button"
-          onClick={() => saveChoice("accepted")}
-          className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-graphite px-5 py-2 text-xs sm:text-sm font-semibold text-pearl shadow-xs transition-colors hover:bg-graphite/90 prismatic-border-hover cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
-        >
-          Accept Analytics
-        </button>
+          <button
+            type="button"
+            onClick={() => saveChoice("accepted")}
+            className="inline-flex min-h-[38px] items-center justify-center rounded-xl bg-graphite px-3.5 py-1.5 text-xs font-semibold text-pearl transition-colors hover:bg-graphite/90 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+          >
+            Accept
+          </button>
+          {parsed.choice !== null ? (
+            <button
+              ref={closeBtnRef}
+              type="button"
+              onClick={dismissPreferences}
+              aria-label="Close cookie preferences"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-graphite/12 bg-white text-graphite hover:bg-graphite hover:text-pearl transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-graphite"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
       </div>
     </aside>
   );

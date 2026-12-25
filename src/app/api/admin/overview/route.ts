@@ -11,9 +11,11 @@ export async function GET(request: Request): Promise<Response> {
     );
   }
 
-  const totalViews = getTotalViews();
-  const leads = listLeads(200);
-  const config = getSiteConfig();
+  const [totalViews, leads, config] = await Promise.all([
+    getTotalViews(),
+    listLeads(200),
+    getSiteConfig(),
+  ]);
 
   const stats = {
     totalViews,

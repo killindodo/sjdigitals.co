@@ -10,7 +10,7 @@ const viewsRateLimiter = createRateLimiter({
 
 export async function GET(): Promise<Response> {
   await connection();
-  const totalViews = getTotalViews();
+  const totalViews = await getTotalViews();
   return NextResponse.json(
     { ok: true, totalViews },
     { status: 200, headers: { "Cache-Control": "no-store" } },
@@ -33,7 +33,7 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  const totalViews = incrementAndGetViews();
+  const totalViews = await incrementAndGetViews();
   return NextResponse.json(
     { ok: true, totalViews },
     { status: 200, headers: { "Cache-Control": "no-store" } },

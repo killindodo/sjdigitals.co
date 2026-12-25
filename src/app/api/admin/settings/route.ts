@@ -67,7 +67,7 @@ export async function PUT(request: Request): Promise<Response> {
     );
   }
 
-  const saved = updateSiteConfig(parsed.data satisfies StudioSiteConfig);
+  const saved = await updateSiteConfig(parsed.data satisfies StudioSiteConfig);
   return NextResponse.json(
     { ok: true, config: saved },
     { status: 200, headers: { "Cache-Control": "no-store" } },

@@ -64,7 +64,7 @@ export function FollowUpPopup() {
   const phoneFieldId = useId();
   const errorId = useId();
 
-  // Auto-open gently after visitor begins scrolling unless dismissed/submitted or another modal is open
+  // Auto-open only after deep reading/engagement if enabled, never ambushing mobile Hero or active dialogs
   useEffect(() => {
     if (!config.followupPopup.enabled || typeof window === "undefined") {
       return;
@@ -78,7 +78,12 @@ export function FollowUpPopup() {
       // Ignore storage access errors
     }
 
-    const delayMs = Math.max(3, config.followupPopup.delaySeconds) * 1000;
+    // Require desktop viewport and substantial scroll depth so mobile visitors are never ambushed
+    if (window.innerWidth < 768) {
+      return;
+    }
+
+    const delayMs = Math.max(25, config.followupPopup.delaySeconds) * 1000;
     let timerId: number | null = null;
     let started = false;
 
@@ -96,18 +101,15 @@ export function FollowUpPopup() {
     };
 
     const onScroll = () => {
-      if (window.scrollY > 40) {
+      const progress =
+        window.scrollY / Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      if (progress > 0.65) {
         startCountdown();
         window.removeEventListener("scroll", onScroll);
       }
     };
 
-    if (window.scrollY > 40) {
-      startCountdown();
-    } else {
-      window.addEventListener("scroll", onScroll, { passive: true });
-    }
-
+    window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       window.removeEventListener("scroll", onScroll);
       if (timerId !== null) window.clearTimeout(timerId);

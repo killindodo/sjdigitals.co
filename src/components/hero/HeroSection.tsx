@@ -104,7 +104,7 @@ export function HeroSection() {
                 className="inline-block h-2 w-2 rounded-full bg-solar"
                 aria-hidden="true"
               />
-              <span className="font-mono text-[11px] sm:text-xs uppercase tracking-[0.16em] text-graphite">
+              <span className="whitespace-nowrap font-mono text-[10px] sm:text-xs uppercase tracking-[0.11em] sm:tracking-[0.16em] text-graphite">
                 SURYAJYOTI.DIGITAL // GAYA &rarr; GLOBAL
               </span>
             </div>

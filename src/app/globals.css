@@ -69,6 +69,14 @@ body {
   background-image: var(--apple-discover-gradient);
 }
 
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 .glass-surface {
   background: linear-gradient(
     135deg,
